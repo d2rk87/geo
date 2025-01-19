@@ -2,11 +2,13 @@ require('electron-reload')(__dirname);
 const gpmfExtract = require('gpmf-extract');
 const goproTelemetry = require(`gopro-telemetry`);
 const palettes = require('nice-color-palettes');
+const path = require('path');
 
 let mainWindow;
 const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const { RaceStatProccessor } = require('./bin/track-stat-stream');
 const { startLineVector, checkpoints, radius } = require('./configs/daytona');
+
 const fs = require('fs');
 const { console } = require('inspector');
 
@@ -32,6 +34,8 @@ app.on('ready', () => {
     mainWindow.on('closed', () => {
         mainWindow = null;
     });
+
+    mainWindow.webContents.openDevTools();
 });
 
 // Handle the file-open request
@@ -64,9 +68,10 @@ ipcMain.handle('dialog:openMultipleFiles', async (type) => {
 ipcMain.handle('button:execute:clicked', async (event, filesPath) => {
     console.log('button:execute:clicked', filesPath);
 
-    const { type, files } = filesPath;
+    const { type, files, radius } = filesPath;
 
     switch (type) {
+        case '.LRV':
         case '.lrv':
             GloabalTrackCoordinates = await loadLrvFilesToTrackCoordinates(files);
             break;
@@ -76,7 +81,7 @@ ipcMain.handle('button:execute:clicked', async (event, filesPath) => {
             break;
     }
 
-    const stat = await executeRaceStatistics(GloabalTrackCoordinates);
+    const stat = await executeRaceStatistics(GloabalTrackCoordinates, radius);
 
     return {
         ...stat,
@@ -118,6 +123,10 @@ ipcMain.handle('api.save.raceState.toJson', async (e, input) => {
 
     // console.log(`Telemetry saved as JSON(${outputPath})`, Buffer.from(JSON.stringify(rows)).byteLength / 10000000);
 
+    const directoryPath = path.dirname(outputPath);
+
+    fs.mkdirSync(directoryPath, { recursive: true });
+
     fs.writeFileSync(outputPath, Buffer.from(JSON.stringify(GloabalTrackCoordinates)));
 
     return 'finished';
@@ -125,7 +134,7 @@ ipcMain.handle('api.save.raceState.toJson', async (e, input) => {
 
 
 ipcMain.handle('api.save.raceState.kml', async (e, input) => {
-    console.log('api.save.raceState.toJson: input', input);
+    console.log('api.save.raceState.kml: input', input);
 
     const { driverName, raceName, trackName } = input;
 
@@ -135,6 +144,10 @@ ipcMain.handle('api.save.raceState.kml', async (e, input) => {
     const outputPath = `${outputDirJSONName}/${outputFileJSONName}.kml`;
 
     const fileContent = renderFileContentKMLAllOne(input);
+
+    const directoryPath = path.dirname(outputPath);
+
+    fs.mkdirSync(directoryPath, { recursive: true });
 
     fs.writeFileSync(outputPath, fileContent);
 
@@ -149,17 +162,17 @@ ipcMain.handle('front:debug', (event, logObject) => {
 
 
 
-async function executeRaceStatistics(trackCoordinates) {
+async function executeRaceStatistics(trackCoordinates, radiusInput) {
     // const raceStatProccessor = new RaceStatProccessor();
 
     GloabalRaceStatProccessor = new RaceStatProccessor();
 
     GloabalRaceStatProccessor.init({
-        radius,
+        radius: radiusInput ?? radius,
         startLineVector,
         checkpoints,
         checkPointTimeMeasure: 'default',
-        isDebug: true,
+        isDebug: false,
     });
 
     for (const gpsPoint of trackCoordinates) {
@@ -328,5 +341,4 @@ app.on('activate', () => {
         mainWindow.loadFile('index.html');
     }
 });
-
 

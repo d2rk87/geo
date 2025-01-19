@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 // Expose methods to the renderer process
 contextBridge.exposeInMainWorld('electronAPI', {
-    frontDebug: (files) => ipcRenderer.invoke('front:debug', files),
+    frontDebug: (input) => ipcRenderer.invoke('front:debug', input),
     openFile: () => ipcRenderer.invoke('dialog:openFile'),
     openMultipleFiles: () => ipcRenderer.invoke('dialog:openMultipleFiles'),
     handleButtonExecute: (filePaths) => ipcRenderer.invoke('button:execute:clicked', filePaths),

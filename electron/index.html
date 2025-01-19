@@ -32,6 +32,13 @@
                     <option value="nfs">NFS</option>
                 </select>
             </div>
+            <div class="input-group mb-1">
+                <div class="input-group-prepend">
+                    <span class="input-group-text" id="basic-addon1">Driver name</span>
+                </div>
+                <input type="number" class="form-control" placeholder="Gps Radius correction"
+                    aria-describedby="basic-addon1" id="radius" value=3>
+            </div>
         </div>
 
         <!-- <button type="button" class="btn btn-dark" id="openFileButton">Open File</button>
@@ -100,9 +107,9 @@
                             <th>Lap Number</th>
                             <th>Checkpoint Number</th>
                             <th>Time (s)</th>
-                            <th>Diff by Best (s)</th>
-                            <th>Diff by Previous (s)</th>
-                            <th>Speed</th>
+                            <th>Diff by Best (s.ms)</th>
+                            <th>Diff by Previous (s.ms)</th>
+                            <th>Speed km/h</th>
                             <th>Is Best</th>
                             <th>Is Best Lap</th>
                         </tr>
@@ -121,6 +128,8 @@
     </div>
 
     <script>
+        let currentPage = 1;
+
         function generateColor(index, total) {
             const hue = (index / total) * 360; // Distribute hues evenly
             return `hsl(${hue * 10}, 50%, 80%)`;   // HSL color
@@ -180,7 +189,6 @@
             }
         });
 
-
         document.getElementById('saveJsonBtn').addEventListener('click', async () => {
             updateStatusBar('start saving json');
             //driverName
@@ -202,7 +210,6 @@
 
             updateStatusBar('finished saving json');
         });
-
 
         document.getElementById('saveKmlBtn').addEventListener('click', async () => {
             updateStatusBar('start saving kml');
@@ -229,6 +236,7 @@
         document.getElementById('executeBtn').addEventListener('click', async () => {
             try {
                 const files = readRowsFilePath();
+                files.radius = document.getElementById("radius").value;
 
                 document.getElementById('status').innerText = `start loading`;
 
@@ -242,11 +250,14 @@
 
                 document.getElementById('status').innerText = `finish loading: Loaded ${count}`;
 
+                await window.electronAPI.frontDebug('tableBody');
+
+                renderLapTableWithCheckPoints();
+                renderLapTableShort();
                 // populateLapTable(checkpointTimesHistory, bestLapTimeNumber);
 
-                renderLapTableShort();
             } catch (error) {
-                window.electronAPI.frontDebug(error);
+                await window.electronAPI.frontDebug(error);
             }
         });
 
@@ -279,20 +290,24 @@
             }
         }
 
-
         async function renderLapTableShort() {
             const raceStat = await electronAPI.apiGetRaceState();
 
             const tbody = document.querySelector('#lapStatsTableShort tbody');
 
             tbody.innerHTML = '';
-
+            //style="background-color: #90EE90;"
             const { lapTimesHistory, bestLapTimeNumber } = raceStat;
             lapTimesHistory.forEach((lapTime, index, arr) => {
                 const tr = document.createElement('tr');
 
+                if (index == bestLapTimeNumber - 1) {
+                    tr.style.backgroundColor = '#90EE90';
+                }
+
                 const prevIndex = index !== 0 ? index - 1 : 0;
                 // document.getElementById('lapTimesHistory').innerText = `lapTimesHistory: ${prevIndex}`;
+
 
                 tr.innerHTML = `
                     <td>${index + 1}</td>
@@ -305,27 +320,66 @@
             });
         }
 
+        async function renderLapTableWithCheckPoints(page) {
+            try {
+                window.electronAPI.frontDebug('tableBody');
+
+                const tableBody = document.querySelector('#lapStatsTable tbody');
+                tableBody.innerHTML = "";
+
+                const { checkpointTimesHistory, bestLapTimeNumber } = await electronAPI.apiGetRaceState();
+
+                const lapKey = currentPage;
+
+                const checkpointTimes = Object.values(checkpointTimesHistory[lapKey]);
+                const totalLaps = Object.keys(checkpointTimesHistory).length;
+                const lapNumber = parseInt(lapKey, 10);
+                const rowColor = generateColor(lapNumber + 1, totalLaps); // Generate color for the lap
+
+                checkpointTimes.forEach((checkpoint) => {
+                    const row = document.createElement('tr');
+                    row.style.backgroundColor = rowColor; // Apply the generated colo
+                    row.innerHTML = `
+                        <td>${checkpoint.lapNumber}</td>
+                        <td>${checkpoint.checkpointNumber}</td>
+                        <td>${formatLapTimeMs(checkpoint.timeMs)}</td>
+                        <td>${formatLapTimeCutMs(checkpoint.diffByBest)}</td>
+                        <td>${formatLapTimeCutMs(checkpoint.diffByPrev)}</td>
+                        <td>${checkpoint.speed}</td>
+                        <td class="${checkpoint.isBest ? 'text-success' : ''}">${checkpoint.isBest ? 'Best' : ''}</td>
+                        <td class="">${bestLapTimeNumber === checkpoint.lapNumber ? 'Best' : ''}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+
+
+                displayPagination(totalLaps, bestLapTimeNumber);
+            } catch (error) {
+                window.electronAPI.frontDebug(error);
+            }
+        }
+
         function updateStatusBar(status) {
             document.getElementById('status').innerText = status;
         }
 
-        function renderLapTableFull() {
-            const tableBody = document.querySelector('#lapStatsTable tbody');
+        function displayPagination(lapCount, bestLapTimeNumber) {
+            const pagination = document.getElementById('pagination');
+            pagination.innerHTML = "";
 
-            const raceStat = electronAPI.apiGetRaceState();
+            const pageCount = Math.ceil(lapCount ?? 1);
 
-            window.electronAPI.frontDebug('raceStat', raceStat);
+            for (let i = 1; i <= pageCount; i++) {
+                const button = `<li class="page-item ${i === currentPage ? 'active' : ''}">
+                            <span class="page-link" onclick="changePage(${i})">${i == bestLapTimeNumber ? `${i}*` : i}</span>
+                           </li>`;
+                pagination.innerHTML += button;
+            }
+        }
 
-            tableBody.innerHTML = '';
-            const start = (page - 1) * rowsPerPage;
-            const end = start + rowsPerPage;
-            const pageData = data.slice(start, end);
-
-            pageData.forEach(item => {
-                const row = document.createElement('tr');
-                row.innerHTML = `<td>${item.id}</td><td>${item.name}</td><td>${item.age}</td>`;
-                tableBody.appendChild(row);
-            });
+        function changePage(page) {
+            currentPage = page;
+            renderLapTableWithCheckPoints(page);
         }
 
         function formatLapTimeMs(milliseconds) {

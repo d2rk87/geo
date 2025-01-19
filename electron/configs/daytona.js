@@ -29,7 +29,7 @@ const checkpoints = [
     }, // Checkpoint 
 ];
 
-const radius = 2;
+const radius = 4;
 // Define the finish line as two points
 
 const startLineVector = { start: { longitude: 33.375251, latitude: 35.053356 }, end: { longitude: 33.375167, latitude: 35.053189 } };
