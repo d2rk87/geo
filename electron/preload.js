@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
     openMultipleFiles: () => ipcRenderer.invoke('dialog:openMultipleFiles'),
     handleButtonExecute: (filePaths) => ipcRenderer.invoke('button:execute:clicked', filePaths),
     apiGetRaceState: () => ipcRenderer.invoke('api.get.raceState'),
+    apiSaveRaceStateToJson: (input) => ipcRenderer.invoke('api.save.raceState.toJson', input),
 });

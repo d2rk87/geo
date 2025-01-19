@@ -22,11 +22,11 @@
                 <div class="input-group-prepend">
                     <span class="input-group-text" id="basic-addon1">Race name</span>
                 </div>
-                <input type="text" class="form-control" placeholder="Race name" aria-label="driverName"
-                    aria-describedby="basic-addon1" id="raceName" value="race1-kart11">
+                <input type="text" class="form-control" placeholder="Race name" aria-label="raceName"
+                    aria-describedby="basic-addon1" id="raceName" value="gopro-18.01.2025/race1-kart11">
             </div>
             <div class="input-group mb-1">
-                <select class="form-select" aria-label="Default select example">
+                <select class="form-select" aria-label="Default select example" id="trackName">
                     <option selected>Open this select menu</option>
                     <option value="daytona" selected>Daytona</option>
                     <option value="nfs">NFS</option>
@@ -49,7 +49,7 @@
         <div class="container mt-5">
             <h4 class="text-center">Selected Files</h4>
             <button id="openLRVFilesButton" class="btn btn-primary">Open .LRV Files</button>
-            <button type="button" class="btn btn-dark" id="openFilesButton">Open .json Files</button>
+            <button id="openJsonFilesButton" class="btn btn-dark">Open .json Files</button>
 
             <!-- Table to display selected files -->
             <table class="table table-striped table-hover" id="fileTable" style="width: 90%; margin: 40px auto;">
@@ -128,7 +128,8 @@
 
         document.getElementById('openLRVFilesButton').addEventListener('click', async () => {
             try {
-                const filePaths = await window.electronAPI.openMultipleFiles();
+                const fileType = '.LRV';
+                const filePaths = await window.electronAPI.openMultipleFiles(fileType);
                 const tableBody = document.querySelector('#fileTable tbody');
                 tableBody.innerHTML = ''; // Clear previous rows
 
@@ -142,7 +143,7 @@
                         row.innerHTML = `
                         <td>${index + 1}</td>
                         <td>${filePath}</td>
-                        <td>.lrv</td>
+                        <td>${fileType}</td>
                         `;
                         tableBody.appendChild(row);
                     });
@@ -150,6 +151,56 @@
             } catch (error) {
                 console.error('Error opening files:', error);
             }
+        });
+
+        document.getElementById('openJsonFilesButton').addEventListener('click', async () => {
+            try {
+                const fileType = '.json';
+                const filePaths = await window.electronAPI.openMultipleFiles(fileType);
+                const tableBody = document.querySelector('#fileTable tbody');
+                tableBody.innerHTML = ''; // Clear previous rows
+
+                if (filePaths.length === 0) {
+                    const row = document.createElement('tr');
+                    row.innerHTML = '<td colspan="2" class="text-center">No files selected.</td>';
+                    tableBody.appendChild(row);
+                } else {
+                    filePaths.forEach((filePath, index) => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                        <td>${index + 1}</td>
+                        <td>${filePath}</td>
+                        <td>${fileType}</td>
+                        `;
+                        tableBody.appendChild(row);
+                    });
+                }
+            } catch (error) {
+                console.error('Error opening files:', error);
+            }
+        });
+
+
+        document.getElementById('saveJsonBtn').addEventListener('click', async () => {
+            updateStatusBar('start saving json');
+            //driverName
+            const driverName = document.getElementById("driverName").value;
+            //raceName
+            const raceName = document.getElementById("raceName").value;
+
+            //trackName
+            const e = document.getElementById("trackName");
+            const value = e.value;
+            const trackName = e.options[e.selectedIndex].value;
+
+
+            const result = await window.electronAPI.apiSaveRaceStateToJson({
+                driverName,
+                raceName,
+                trackName,
+            });
+
+            updateStatusBar('finished saving json');
         });
 
         // Listen for button clicks
@@ -210,8 +261,6 @@
         async function renderLapTableShort() {
             const raceStat = await electronAPI.apiGetRaceState();
 
-            window.electronAPI.frontDebug(raceStat);
-
             const tbody = document.querySelector('#lapStatsTableShort tbody');
 
             tbody.innerHTML = '';
@@ -232,6 +281,10 @@
 
                 tbody.appendChild(tr);
             });
+        }
+
+        function updateStatusBar(status) {
+            document.getElementById('status').innerText = status;
         }
 
         function renderLapTableFull() {

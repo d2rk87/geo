@@ -7,8 +7,10 @@ const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const { RaceStatProccessor } = require('./bin/track-stat-stream');
 const { startLineVector, checkpoints, radius } = require('./configs/daytona');
 const fs = require('fs');
+const { console } = require('inspector');
 
 let GloabalRaceStatProccessor = null;
+let GloabalTrackCoordinates = null;
 
 app.on('ready', () => {
     mainWindow = new BrowserWindow({
@@ -40,12 +42,12 @@ ipcMain.handle('dialog:openFile', async () => {
     return result.filePaths; // Send back the selected file paths
 });
 
-ipcMain.handle('dialog:openMultipleFiles', async () => {
+ipcMain.handle('dialog:openMultipleFiles', async (type) => {
     const { canceled, filePaths } = await dialog.showOpenDialog({
         title: 'Select Files',
         properties: ['openFile', 'multiSelections'], // Enable multi-selections
         filters: [
-            { name: 'GoPro lrv', extensions: ['LRV'] },
+            { name: `${type}`, extensions: [type] },
         ],
     });
 
@@ -59,24 +61,22 @@ ipcMain.handle('button:execute:clicked', async (event, filesPath) => {
     console.log('button:execute:clicked', filesPath);
 
     const { type, files } = filesPath;
-    let trackCoordinates = null;
-
 
     switch (type) {
         case '.lrv':
-            trackCoordinates = await loadLrvFilesToTrackCoordinates(files);
+            GloabalTrackCoordinates = await loadLrvFilesToTrackCoordinates(files);
             break;
 
         case '.json':
+            GloabalTrackCoordinates = await loadJsonFilesToTrackCoordinates(files);
             break;
     }
 
-
-    const stat = await executeRaceStatistics(trackCoordinates);
+    const stat = await executeRaceStatistics(GloabalTrackCoordinates);
 
     return {
         ...stat,
-        count: trackCoordinates.length
+        count: GloabalTrackCoordinates.length
     };
 });
 
@@ -98,6 +98,28 @@ ipcMain.handle('api.get.raceState', async () => {
     // // checkpointTimesPrevLap: [],
     // checkpointBestTime: [],
 });
+
+
+ipcMain.handle('api.save.raceState.toJson', async (e, input) => {
+    console.log('api.save.raceState.toJson: input', input);
+
+    const { driverName, raceName, trackName } = input;
+
+    const outputDirJSONName = '/Users/nickolaytkachenko/Documents/devplace/geo/races';
+    const outputFileJSONName = `${raceName}-${driverName}-${trackName}`;
+
+    const outputPath = `${outputDirJSONName}/${outputFileJSONName}.json`;
+
+    console.log('api.save.raceState.toJson: outputPath', outputPath);
+
+    // console.log(`Telemetry saved as JSON(${outputPath})`, Buffer.from(JSON.stringify(rows)).byteLength / 10000000);
+
+    fs.writeFileSync(outputPath, Buffer.from(JSON.stringify(GloabalTrackCoordinates)));
+
+    return 'finished';
+});
+
+
 
 ipcMain.handle('front:debug', (event, logObject) => {
     console.log('FRONT:DEBUG:', logObject);
@@ -137,6 +159,17 @@ async function executeRaceStatistics(trackCoordinates) {
         checkpointTimesHistory: GloabalRaceStatProccessor.raceState.checkpointTimesHistory,
     };
 }
+
+async function loadJsonFilesToTrackCoordinates(fileArray) {
+    let trackCoordinates = [];
+
+    for (let fileName of fileArray) {
+        const file = fs.readFileSync(fileName);
+        trackCoordinates = trackCoordinates.concat(JSON.parse(file));
+    }
+
+    return trackCoordinates;
+};
 
 
 async function loadLrvFilesToTrackCoordinates(fileArray) {
