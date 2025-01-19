@@ -34,13 +34,24 @@
             </div>
             <div class="input-group mb-1">
                 <div class="input-group-prepend">
-                    <span class="input-group-text" id="basic-addon1">Driver name</span>
+                    <span class="input-group-text" id="basic-addon1">Gps Radius correction</span>
                 </div>
                 <input type="number" class="form-control" placeholder="Gps Radius correction"
                     aria-describedby="basic-addon1" id="radius" value=3>
             </div>
+            <div class="input-group mb-1">
+                <div class="input-group-prepend">
+                    <span class="input-group-text" id="basic-addon1">Gps Radius correction Lat meters</span>
+                </div>
+                <input type="number" class="form-control" placeholder="Gps Radius correction Lat meters"
+                    aria-describedby="basic-addon1" id="correctionLat" value=2.8>
+                <div class="input-group-prepend">
+                    <span class="input-group-text" id="basic-addon1">Gps Radius correction Lon meters</span>
+                </div>
+                <input type="number" class="form-control" placeholder="Gps Radius correction Lon meters"
+                    aria-describedby="basic-addon1" id="correctionLon" value=-4.5>
+            </div>
         </div>
-
         <!-- <button type="button" class="btn btn-dark" id="openFileButton">Open File</button>
         <pre id="filePath">Selected file path will appear here...</pre> -->
         <!-- <div class="mb-3">
@@ -238,6 +249,11 @@
                 const files = readRowsFilePath();
                 files.radius = document.getElementById("radius").value;
 
+                files.correctionLat = document.getElementById("correctionLat").value;
+                files.correctionLon = document.getElementById("correctionLon").value;
+
+
+
                 document.getElementById('status').innerText = `start loading`;
 
                 const {
@@ -409,7 +425,7 @@
 
             const formattedTime = `${String(totalSeconds).padStart(2, '0')}.${String(remainingMs).padStart(3, '0')}`;
 
-            return isNegative ? `+${formattedTime}` : `-${formattedTime}`; // Prefix with "-" if negative
+            return isNegative ? `-${formattedTime}` : `+${formattedTime}`; // Prefix with "-" if negative
         }
 
         function readRowsFilePath() {

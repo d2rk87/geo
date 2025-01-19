@@ -68,7 +68,7 @@ ipcMain.handle('dialog:openMultipleFiles', async (type) => {
 ipcMain.handle('button:execute:clicked', async (event, filesPath) => {
     console.log('button:execute:clicked', filesPath);
 
-    const { type, files, radius } = filesPath;
+    const { type, files, radius, correctionLon, correctionLat } = filesPath;
 
     switch (type) {
         case '.LRV':
@@ -81,7 +81,7 @@ ipcMain.handle('button:execute:clicked', async (event, filesPath) => {
             break;
     }
 
-    const stat = await executeRaceStatistics(GloabalTrackCoordinates, radius);
+    const stat = await executeRaceStatistics(GloabalTrackCoordinates, radius, correctionLon, correctionLat);
 
     return {
         ...stat,
@@ -162,7 +162,7 @@ ipcMain.handle('front:debug', (event, logObject) => {
 
 
 
-async function executeRaceStatistics(trackCoordinates, radiusInput) {
+async function executeRaceStatistics(trackCoordinates, radiusInput, correctionLon, correctionLat) {
     // const raceStatProccessor = new RaceStatProccessor();
 
     GloabalRaceStatProccessor = new RaceStatProccessor();
@@ -188,6 +188,13 @@ async function executeRaceStatistics(trackCoordinates, radiusInput) {
         }
 
         // console.log(i, gpsPoint.timestamp);
+        if (correctionLon || correctionLat) {
+            const { latitude, longitude } = adjustCoordinates(gpsPoint.latitude, gpsPoint.longitude, correctionLat ?? 0, correctionLon ?? 0);
+
+            gpsPoint.latitude = latitude;
+            gpsPoint.longitude = longitude;
+        }
+
         GloabalRaceStatProccessor.processGPSCoordinate(gpsPoint);
         endTimeTimestamp = gpsPoint.timestamp;
     }
@@ -212,7 +219,7 @@ async function loadJsonFilesToTrackCoordinates(fileArray) {
 };
 
 
-async function loadLrvFilesToTrackCoordinates(fileArray) {
+async function loadLrvFilesToTrackCoordinates(fileArray, correctionLat, correctionLon) {
     const trackCoordinates = [];
 
     for (let fileName of fileArray) {
@@ -226,9 +233,10 @@ async function loadLrvFilesToTrackCoordinates(fileArray) {
 
         for (const sample of gpsDataSamples) {
             // console.log('sample', sample.value);
-            const [lat, lon, alt, speed, speed3d] = sample.value;
+            const [latitude, longitude, alt, speed, speed3d] = sample.value;
+
             // rows?.push({latitude: conversions.lonToX(lon), longitude: conversions.latToY(lat), speed});
-            trackCoordinates?.push({ latitude: lat, longitude: lon, speed: Number(convertSpeed(speed)), timestamp: new Date(sample.date).getTime() });
+            trackCoordinates?.push({ latitude, longitude, speed: Number(convertSpeed(speed)), timestamp: new Date(sample.date).getTime() });
 
         }// for gpsDataSamples
     }// for fileArray
