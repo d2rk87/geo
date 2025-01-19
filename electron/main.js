@@ -1,6 +1,7 @@
 require('electron-reload')(__dirname);
 const gpmfExtract = require('gpmf-extract');
 const goproTelemetry = require(`gopro-telemetry`);
+const palettes = require('nice-color-palettes');
 
 let mainWindow;
 const { app, BrowserWindow, dialog, ipcMain } = require('electron');
@@ -11,6 +12,9 @@ const { console } = require('inspector');
 
 let GloabalRaceStatProccessor = null;
 let GloabalTrackCoordinates = null;
+let startTimeTimestamp = 0;
+let endTimeTimestamp = 0;
+
 
 app.on('ready', () => {
     mainWindow = new BrowserWindow({
@@ -120,6 +124,24 @@ ipcMain.handle('api.save.raceState.toJson', async (e, input) => {
 });
 
 
+ipcMain.handle('api.save.raceState.kml', async (e, input) => {
+    console.log('api.save.raceState.toJson: input', input);
+
+    const { driverName, raceName, trackName } = input;
+
+    const outputDirJSONName = '/Users/nickolaytkachenko/Documents/devplace/geo/kml';
+    const outputFileJSONName = `${raceName}-${driverName}-${trackName}`;
+
+    const outputPath = `${outputDirJSONName}/${outputFileJSONName}.kml`;
+
+    const fileContent = renderFileContentKMLAllOne(input);
+
+    fs.writeFileSync(outputPath, fileContent);
+
+    return 'finished';
+});
+
+
 
 ipcMain.handle('front:debug', (event, logObject) => {
     console.log('FRONT:DEBUG:', logObject);
@@ -141,6 +163,10 @@ async function executeRaceStatistics(trackCoordinates) {
     });
 
     for (const gpsPoint of trackCoordinates) {
+        if (!startTimeTimestamp) {
+            startTimeTimestamp = gpsPoint.timestamp;
+        }
+
         if (!gpsPoint) {
             console.log('Total Laps:', GloabalRaceStatProccessor.raceState.lapCount);
             console.log(`Best lap ${GloabalRaceStatProccessor.raceState.bestLapTimeNumber}:`, GloabalRaceStatProccessor.raceState.bestLapTime / 1000);
@@ -150,6 +176,7 @@ async function executeRaceStatistics(trackCoordinates) {
 
         // console.log(i, gpsPoint.timestamp);
         GloabalRaceStatProccessor.processGPSCoordinate(gpsPoint);
+        endTimeTimestamp = gpsPoint.timestamp;
     }
 
     return {
@@ -205,10 +232,80 @@ async function loadLrvFilesToTrackCoordinates(fileArray) {
 };
 
 
+
 function convertSpeed(speed) {
     return Number(speed * 3600 / 1000).toFixed(3)
 }
 
+function renderFileContentKMLAllOne(input) {
+    const { trackName, driverName, raceName } = input;
+    const { lapTimesHistory, bestLapTimeNumber } = GloabalRaceStatProccessor.raceState;
+
+    const laps = GloabalRaceStatProccessor.lapsCoordinates
+
+    let placemarks = Object.values(laps).map((lap, index) => {
+        const coordinatesString = lap
+            .map(point => {
+                const { latitude, longitude } = adjustCoordinates(point[0], point[1], 0, 0);
+
+                return `${longitude},${latitude},0 <!-- Speed: ${point[2]} km/h -->`
+            })
+            .join('\t\n');
+
+        const lapNumber = index + 1;
+        const lapTime = lapTimesHistory[index];
+        const lapTimeSec = lapTime / 1000;
+        const isBest = lapNumber === bestLapTimeNumber;
+
+        // <color>${ isBest ? '#d32f2f' : colors[index] } </color>
+        return `
+        <Placemark>
+            <name>${driverName} Lap ${lapNumber} Time: ${lapTimeSec} ${isBest ? 'Best' : ''}</name>
+            <description>Coordinates for Lap ${index + 1} with speed information.</description>
+            <Style>
+                <LineStyle>
+                    <color>${palettes[lapNumber]}</color>
+                    <width>${isBest ? 12 : 8}</width>
+                </LineStyle>
+            </Style>
+            <LineString>
+                <altitudeMode>clampedToGround</altitudeMode>
+                <coordinates>
+                    ${coordinatesString}
+                </coordinates>
+            </LineString>
+        </Placemark>`;
+    }).join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+    <Document>
+        <name>${driverName}.${trackName}.${new Date(startTimeTimestamp).toJSON()}</name>
+        <description>
+        driver name: ${driverName}
+        track name: ${trackName}
+        race descr: ${raceName}
+        start time: ${new Date(startTimeTimestamp).toJSON()}
+        end time:  ${new Date(endTimeTimestamp).toJSON()}
+        </description>
+        ${placemarks}
+    </Document>
+</kml>`;
+}
+
+function adjustCoordinates(latitude, longitude, latAdjustmentMeters, lonAdjustmentMeters) {
+    // Convert latitude adjustment from meters to degrees
+    const latAdjustmentDegrees = latAdjustmentMeters / 111320;
+
+    // Convert longitude adjustment from meters to degrees
+    const lonAdjustmentDegrees = lonAdjustmentMeters / (111320 * Math.cos(latitude * (Math.PI / 180)));
+
+    // Apply adjustments
+    const newLatitude = latitude + latAdjustmentDegrees;
+    const newLongitude = longitude + lonAdjustmentDegrees;
+
+    return { latitude: newLatitude, longitude: newLongitude };
+}
 
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {

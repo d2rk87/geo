@@ -203,6 +203,28 @@
             updateStatusBar('finished saving json');
         });
 
+
+        document.getElementById('saveKmlBtn').addEventListener('click', async () => {
+            updateStatusBar('start saving kml');
+            //driverName
+            const driverName = document.getElementById("driverName").value;
+            //raceName
+            const raceName = document.getElementById("raceName").value;
+
+            //trackName
+            const e = document.getElementById("trackName");
+            const value = e.value;
+            const trackName = e.options[e.selectedIndex].value;
+
+
+            const result = await window.electronAPI.apiSaveRaceStateToKml({
+                driverName,
+                raceName,
+                trackName,
+            });
+
+            updateStatusBar('finished saving kml');
+        });
         // Listen for button clicks
         document.getElementById('executeBtn').addEventListener('click', async () => {
             try {
