@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body>
+    <h1>Race Pace Converter</h1>
+    <div class="container">
+        <!-- <button type="button" class="btn btn-dark" id="openFileButton">Open File</button>
+        <pre id="filePath">Selected file path will appear here...</pre> -->
+        <!-- <div class="mb-3">
+            <label for="formFileSm" class="form-label">add your File</label>
+            <input class="form-control form-control-sm" id="fileInput" type="file">
+        </div> -->
+
+        <!-- <button type="button" class="btn btn-dark" id="openFilesButton">Open Files</button>
+        <ul id="fileList"></ul> -->
+
+        <div class="container mt-5">
+            <h1 class="text-center">Selected Files</h1>
+            <button id="openFilesButton" class="btn btn-primary mb-3">Open .LRV Files</button>
+
+            <!-- Table to display selected files -->
+            <table class="table table-striped table-hover" id="fileTable">
+                <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>File Path</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Rows will be populated dynamically -->
+                </tbody>
+            </table>
+        </div>
+
+        <div class="container mt-5">
+            <button type="button" class="btn btn-dark" id="executeBtn">Convert to Stat</button>
+            <button type="button" class="btn btn-dark" id="saveKmlBtn">Save as .kml</button>
+            <!-- <p id="lapCount">Button not clicked yet.</p>
+        <p id="bestLapTimeNumber">Button not clicked yet.</p>
+        <p id="lapTimesHistory">Button not clicked yet.</p> -->
+            <table class="table table-striped table-hover table-bordered" style="width: 90%; margin: 20px auto;">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Lap</th>
+                        <th>Time</th>
+                        <th>Prev Diff</th>
+                        <th>Best Diff</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Rows will be populated dynamically -->
+                </tbody>
+            </table>
+
+            <div class="container mt-5">
+                <h1 class="text-center">Race Lap Statistics</h1>
+                <table class="table table-striped table-hover table-bordered" id="lapStatsTable">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Lap Number</th>
+                            <th>Checkpoint Number</th>
+                            <th>Time (s)</th>
+                            <th>Diff by Best (s)</th>
+                            <th>Diff by Previous (s)</th>
+                            <th>Speed</th>
+                            <th>Is Best</th>
+                            <th>Is Best Lap</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Rows will be dynamically populated -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function generateColor(index, total) {
+            const hue = (index / total) * 360; // Distribute hues evenly
+            return `hsl(${hue * 10}, 50%, 80%)`;   // HSL color
+        }
+
+        document.getElementById('openFilesButton').addEventListener('click', async () => {
+            try {
+                const filePaths = await window.electronAPI.openMultipleFiles();
+                const tableBody = document.querySelector('#fileTable tbody');
+                tableBody.innerHTML = ''; // Clear previous rows
+
+                if (filePaths.length === 0) {
+                    const row = document.createElement('tr');
+                    row.innerHTML = '<td colspan="2" class="text-center">No files selected.</td>';
+                    tableBody.appendChild(row);
+                } else {
+                    filePaths.forEach((filePath, index) => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                        <td>${index + 1}</td>
+                        <td>${filePath}</td>
+                        `;
+                        tableBody.appendChild(row);
+                    });
+                }
+            } catch (error) {
+                console.error('Error opening files:', error);
+            }
+        });
+
+        // Handle button click
+        document.getElementById('openFileButton').addEventListener('click', async () => {
+            const filePaths = await window.electronAPI.openFile();
+            document.getElementById('filePath').innerText = filePaths.length
+                ? `${filePaths[0]}`
+                : 'No file selected';
+        });
+
+        // Listen for button clicks
+        document.getElementById('executeBtn').addEventListener('click', async () => {
+            // const path = document.getElementById('filePath').textContent;
+
+            // const fileInput = document.getElementById('openFile');
+            // const file = fileInput.files[0];
+            // console.log('File name:', file.path);
+
+            // const path = file.path;
+
+
+            // const files = readRowsFilePath();
+
+            const {
+                lapTimesHistory,
+                bestLapTimeNumber,
+                lapCount,
+                checkpointTimesHistory
+            } = await window.electronAPI.handleButtonClick('files');
+
+            document.getElementById('lapCount').innerText = `lapCount: ${lapCount}/${lapTimesHistory.length}`;
+            document.getElementById('bestLapTimeNumber').innerText = `bestLapTimeNumber: ${bestLapTimeNumber}`;
+
+            const tbody = document.querySelector('table tbody');
+
+            tbody.innerHTML = '';
+
+            lapTimesHistory.forEach((lapTime, index, arr) => {
+                const tr = document.createElement('tr');
+
+                const prevIndex = index !== 0 ? index - 1 : 0;
+                document.getElementById('lapTimesHistory').innerText = `lapTimesHistory: ${prevIndex}`;
+
+                tr.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${formatTimeMs(lapTime)}</td>
+                    <td>${formatTimeMs((lapTime - arr[prevIndex] ?? 1))}</td>
+                    <td>${formatTimeMs((lapTime - arr[bestLapTimeNumber - 1]))}</td>
+                    `;
+
+                tbody.appendChild(tr);
+            });
+
+            populateLapTable(checkpointTimesHistory, bestLapTimeNumber);
+        });
+
+        function populateLapTable(checkpointTimesHistory, bestLapTimeNumber) {
+            const tableBody = document.querySelector('#lapStatsTable tbody');
+
+            tableBody.innerHTML = '';
+
+            for (const lapKey of Object.keys(checkpointTimesHistory)) {
+                const checkpointTimes = Object.values(checkpointTimesHistory[lapKey]);
+                const totalLaps = Object.keys(checkpointTimesHistory).length;
+                const lapNumber = parseInt(lapKey, 10);
+                const rowColor = generateColor(lapNumber + 1, totalLaps); // Generate color for the lap
+
+                checkpointTimes.forEach((checkpoint) => {
+                    const row = document.createElement('tr');
+                    row.style.backgroundColor = rowColor; // Apply the generated colo
+                    row.innerHTML = `
+                        <td>${checkpoint.lapNumber}</td>
+                        <td>${checkpoint.checkpointNumber}</td>
+                        <td>${formatTimeMs(checkpoint.timeMs)}</td>
+                        <td>${formatTimeMs(checkpoint.diffByBest)}</td>
+                        <td>${formatTimeMs(checkpoint.diffByPrev)}</td>
+                        <td>${checkpoint.speed}</td>
+                        <td class="${checkpoint.isBest ? 'text-success' : ''}">${checkpoint.isBest ? 'Best' : ''}</td>
+                        <td class="">${bestLapTimeNumber === checkpoint.lapNumber ? 'Best' : ''}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            }
+        }
+
+        function formatTimeMs(milliseconds) {
+            if (isNaN(milliseconds)) return '00:00:000'; // Handle invalid values
+
+            const isNegative = milliseconds < 0; // Check if the time is negative
+            milliseconds = Math.abs(milliseconds); // Work with the absolute value
+
+            const totalSeconds = Math.floor(milliseconds / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            const remainingMs = milliseconds % 1000;
+
+            const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}:${String(remainingMs).padStart(3, '0')}`;
+            return isNegative ? `-${formattedTime}` : `+${formattedTime}`; // Prefix with "-" if negative
+        }
+
+        function readRowsFilePath() {
+            const tableBody = document.querySelector('#fileTable tbody');
+            const rows = tableBody.querySelectorAll('tr'); // Select all rows
+
+            const rowData = [];
+            rows.forEach((row, index) => {
+                const cells = row.querySelectorAll('td'); // Select all cells in the row
+                rowData.push(cells[1]?.textContent || 'N/A');
+            });
+
+            return rowData;
+        }
+    </script>
+</body>
+
+</html>

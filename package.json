@@ -1,0 +1,35 @@
+{
+  "name": "geo",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start-electron": "electron ./electron/main.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@racehub-io/f1-telemetry-client": "^0.2.12",
+    "console-table-printer": "^2.12.1",
+    "csv-parser": "^3.0.0",
+    "csvtojson": "^2.0.10",
+    "electron-reload": "^2.0.0-alpha.1",
+    "express": "^4.21.0",
+    "fast-csv": "^5.0.1",
+    "geolib": "^3.3.4",
+    "gopro-telemetry": "^1.2.6",
+    "gpmf-extract": "^0.3.1",
+    "latlon_to_xy": "^1.0.3",
+    "nice-color-palettes": "^4.0.0",
+    "node-leaflet-image": "^0.4.3",
+    "nodesafe-leaflet": "^0.8.4",
+    "pretty-ms": "^9.1.0"
+  },
+  "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e",
+  "devDependencies": {
+    "@types/node": "^22.10.6",
+    "electron": "^34.0.0",
+    "ts-node": "^10.9.2"
+  }
+}

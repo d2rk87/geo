@@ -1,0 +1,20 @@
+{
+    "compilerOptions": {
+        "target": "ES2015",
+        "module": "CommonJS",
+        "noImplicitAny": false,
+        "strict": false,
+        "removeComments": true,
+        "preserveConstEnums": true,
+        "sourceMap": true,
+        "resolveJsonModule": true,
+        "esModuleInterop": true
+    },
+    "include": [
+        "core/**/*",
+        "electron/bin/track-stat-stream.js"
+    ],
+    "exclude": [
+        "**/*.spec.ts"
+    ],
+}
