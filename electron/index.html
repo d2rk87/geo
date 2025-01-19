@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.js"></script>
 </head>
 
 <body>
@@ -41,9 +42,9 @@
             </div>
             <div class="input-group mb-1">
                 <div class="input-group-prepend">
-                    <span class="input-group-text" id="basic-addon1">Gps Radius correction Lat meters</span>
+                    <span class="input-group-text" id="basic-addon1">Gps Radius correction latitude meters</span>
                 </div>
-                <input type="number" class="form-control" placeholder="Gps Radius correction Lat meters"
+                <input type="number" class="form-control" placeholder="Gps Radius correction latitude meters"
                     aria-describedby="basic-addon1" id="correctionLat" value=2.8>
                 <div class="input-group-prepend">
                     <span class="input-group-text" id="basic-addon1">Gps Radius correction Lon meters</span>
@@ -135,16 +136,54 @@
                     </ul>
                 </nav>
             </div>
+            <h1 style="text-align: center;">Lap Time Visualization</h1>
+            <div style="text-align: center;">
+                <label for="customRange2" class="form-label">Progrss step</label>
+                <input type="range" class="form-range" min="0" max="1" step="0.1" value="0.9" id="progressStepRange">
+
+                <label for="customRange2" class="form-label">Progrss line</label>
+                <input type="range" class="form-range" min="0" max="1" step="1" value="1" id="progressLineRange">
+
+                <button id="pauseButton" class="btn btn-dark">Play</button>
+                <div id="trackCanvas" style="width: 90%; margin: 40px auto;"></div>
+            </div>
         </div>
     </div>
 
     <script>
+        // pagination-lap
         let currentPage = 1;
+
+        //p5.chart
+        let progress = 0;  // Progress for interpolation (0 to 1)
+        let currentIndex = 0;  // Current index in trackData
+        let lapTime = 0;  // Total lap time in seconds
+        let isPaused = true;  // Pause/Resume flag
+        let lastUpdateTime;  // Track the last frame update time
+        let trackData = null;
+        let canvasWidth = 720;
+        let canvasHeight = 720;
+        let progressStep = 0.9;
+        let lapStartTimeStamp = 0;
+
+
+        // Bounding box for lat/lon normalization
+        let bounds = {
+            minLat: null,
+            maxLat: null,
+            minLon: null,
+            maxLon: null,
+        };
 
         function generateColor(index, total) {
             const hue = (index / total) * 360; // Distribute hues evenly
             return `hsl(${hue * 10}, 50%, 80%)`;   // HSL color
         }
+
+        const rangeInput = document.getElementById('progressStepRange').addEventListener('input', function () {
+            progressStep = Number(this.value ?? 0); // Update displayed value
+        });
+
 
         document.getElementById('openLRVFilesButton').addEventListener('click', async () => {
             try {
@@ -343,7 +382,7 @@
                 const tableBody = document.querySelector('#lapStatsTable tbody');
                 tableBody.innerHTML = "";
 
-                const { checkpointTimesHistory, bestLapTimeNumber } = await electronAPI.apiGetRaceState();
+                const { checkpointTimesHistory, bestLapTimeNumber, lapsCoordinates } = await electronAPI.apiGetRaceState();
 
                 const lapKey = currentPage;
 
@@ -370,6 +409,17 @@
 
 
                 displayPagination(totalLaps, bestLapTimeNumber);
+
+                trackData = lapsCoordinates[lapKey].map(e => {
+                    return {
+                        latitude: e[0],
+                        longitude: e[1],
+                        speed: e[2]
+                    }
+                });
+
+                updateProgress();
+                // .reverse();
             } catch (error) {
                 window.electronAPI.frontDebug(error);
             }
@@ -445,6 +495,143 @@
                 type,
                 files
             };
+        }
+
+        function setup() {
+            const canvas = createCanvas(canvasWidth, canvasHeight);
+            canvas.parent('trackCanvas'); // Attach the canvas to the DIV
+
+            const rangeInput = document.getElementById('progressLineRange').addEventListener('input', function () {
+                currentIndex = Number(this.value ?? 0); // Update displayed value
+            });
+
+            // background(450);
+            // createCanvas(canvasWidth, canvasHeight);
+            // Pause button functionality
+            document.getElementById("pauseButton").addEventListener("click", () => {
+                isPaused = !isPaused;
+                document.getElementById("pauseButton").innerText = isPaused ? "Resume" : "Pause";
+                togglePause();
+            });
+        }
+
+
+        function draw() {
+            if (!trackData?.length) {
+                return;
+            }
+
+            document.getElementById('progressLineRange').max = trackData?.length;
+
+            background(240);
+
+            calculateBounds();
+
+            // Draw the track
+            for (let i = 0; i < trackData.length - 1; i++) {
+                const start = mapToCanvas(trackData[i]);
+                const end = mapToCanvas(trackData[i + 1]);
+                const speed = trackData[i].speed;
+
+                if (!lapStartTimeStamp) {
+                    lapStartTimeStamp = start.timestamp;
+                }
+
+                const colorValue = map(speed, 0, 80, 240, 0); // Adjust max speed to 80
+
+                stroke(color(255 - colorValue, colorValue, 170)); // RGB color based on speed
+
+                strokeWeight(10);
+                line(start.x, start.y, end.x, end.y); // Draw track segment
+            }
+
+            // Draw last checkpoint
+            const lastPoint = mapToCanvas(trackData[trackData.length - 1]);
+            circle(lastPoint.x, lastPoint.y, 8);
+
+            // Interpolate moving point
+            if (currentIndex < trackData.length - 1) {
+                const start = trackData[currentIndex];
+                const end = trackData[currentIndex + 1];
+                const startPos = mapToCanvas(start);
+                const endPos = mapToCanvas(end);
+
+                // Interpolate position
+                const x = lerp(startPos.x, endPos.x, progress);
+                const y = lerp(startPos.y, endPos.y, progress);
+
+                // Calculate lap time based on timestamps
+                const timeDifference = (end.timestamp - lapStartTimeStamp) / 1000;  // Convert milliseconds to seconds
+
+
+                // Draw the moving point
+                fill('green');
+                noStroke();
+                circle(x, y, 12); // Moving point
+
+                // Show coordinates below the track
+                fill(0);
+                textAlign(RIGHT, TOP)
+                text(`Lat: ${Number(start.latitude).toFixed(10)}, Lon: ${Number(start.longitude).toFixed(10)}, Speed: ${(start.speed).toFixed(3)} km/h`, width, height - 15);
+                text(`Checkpoint: ${currentIndex + 1}/${trackData.length}`, width - 20, 50);
+
+                if (!isPaused) {
+                    progress += progressStep;
+                }
+
+
+                if (progress >= 1) {
+                    progress = 0; // Reset progress
+                    currentIndex++; // Move to the next segment
+                    document.getElementById('progressLineRange').value = currentIndex;
+                }
+            } else {
+                // Reset when done
+                fill(0);
+                textSize(16);
+                textAlign(CENTER);
+                text('Track Completed', width / 2, height - 50);
+            }
+        }
+
+        // Function to update progress based on timestamps
+        function updateProgress(progress, index, total) {
+            currentIndex = currentIndex ?? 0;
+            progress = progress ?? 0;
+            lapStartTimeStamp = 0;
+
+            const rangeInput = document.getElementById('progressLineRange').max = total ?? 100000;
+        }
+
+        // Function to toggle pause/resume
+        function togglePause() {
+            // isPaused = !isPaused;
+
+            // if (!isPaused) {
+
+            // }
+            if (currentIndex == trackData.length - 1) {
+                currentIndex = 0
+            }
+        }
+
+        // Map lat/lon to canvas coordinates
+        function mapToCanvas({ latitude, longitude }) {
+            const x = map(longitude, bounds.minLon, bounds.maxLon, 50, canvasWidth - 50);
+            const y = map(latitude, bounds.minLat, bounds.maxLat, canvasHeight - 50, 50); // Invert Y-axis
+            return { x, y };
+        }
+
+        // Calculate bounds for latitude and longitude
+        function calculateBounds() {
+            if (bounds.minLat) {
+                return;
+            }
+
+            bounds.minLat = min(trackData.map(d => d.latitude));
+            bounds.maxLat = max(trackData.map(d => d.latitude));
+            bounds.minLon = min(trackData.map(d => d.longitude));
+            bounds.maxLon = max(trackData.map(d => d.longitude));
         }
     </script>
 </body>

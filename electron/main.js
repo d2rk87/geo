@@ -35,7 +35,7 @@ app.on('ready', () => {
         mainWindow = null;
     });
 
-    mainWindow.webContents.openDevTools();
+    // mainWindow.webContents.openDevTools();
 });
 
 // Handle the file-open request
@@ -50,7 +50,7 @@ ipcMain.handle('dialog:openFile', async () => {
     return result.filePaths; // Send back the selected file paths
 });
 
-ipcMain.handle('dialog:openMultipleFiles', async (type) => {
+ipcMain.handle('dialog:openMultipleFiles', async (e, type) => {
     const { canceled, filePaths } = await dialog.showOpenDialog({
         title: 'Select Files',
         properties: ['openFile', 'multiSelections'], // Enable multi-selections
@@ -91,7 +91,7 @@ ipcMain.handle('button:execute:clicked', async (event, filesPath) => {
 
 
 ipcMain.handle('api.get.raceState', async () => {
-    return { ...GloabalRaceStatProccessor.raceState };
+    return { ...GloabalRaceStatProccessor.raceState, lapsCoordinates: GloabalRaceStatProccessor.lapsCoordinates };
 
     // isBestLapTime: false,
     // isRaceStart: false,
