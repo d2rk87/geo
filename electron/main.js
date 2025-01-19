@@ -1,10 +1,14 @@
 require('electron-reload')(__dirname);
+const gpmfExtract = require('gpmf-extract');
+const goproTelemetry = require(`gopro-telemetry`);
 
 let mainWindow;
 const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const { RaceStatProccessor } = require('./bin/track-stat-stream');
 const { startLineVector, checkpoints, radius } = require('./configs/daytona');
 const fs = require('fs');
+
+let GloabalRaceStatProccessor = null;
 
 app.on('ready', () => {
     mainWindow = new BrowserWindow({
@@ -51,43 +55,126 @@ ipcMain.handle('dialog:openMultipleFiles', async () => {
 });
 
 // Handle button click
-ipcMain.handle('button:clicked', (event, filesPath) => {
-    console.log('button:clicked', filesPath);
+ipcMain.handle('button:execute:clicked', async (event, filesPath) => {
+    console.log('button:execute:clicked', filesPath);
 
+    const { type, files } = filesPath;
+    let trackCoordinates = null;
+
+
+    switch (type) {
+        case '.lrv':
+            trackCoordinates = await loadLrvFilesToTrackCoordinates(files);
+            break;
+
+        case '.json':
+            break;
+    }
+
+
+    const stat = await executeRaceStatistics(trackCoordinates);
+
+    return {
+        ...stat,
+        count: trackCoordinates.length
+    };
+});
+
+
+ipcMain.handle('api.get.raceState', async () => {
+    return { ...GloabalRaceStatProccessor.raceState };
+
+    // isBestLapTime: false,
+    // isRaceStart: false,
+    // lapCount: 0,
+    // bestLapTime: 0,
+    // bestLapTimeNumber: 0,
+    // lastLapTime: 0,
+    // currentLapNumber: 0,
+    // currentLapTime: 0,
+    // lapTimesHistory: [], // Array to store lap times
+    // checkpointTimesHistory: {},
+    // checkpointTimesCurrent: {},
+    // // checkpointTimesPrevLap: [],
+    // checkpointBestTime: [],
+});
+
+ipcMain.handle('front:debug', (event, logObject) => {
+    console.log('FRONT:DEBUG:', logObject);
+});
+
+
+
+async function executeRaceStatistics(trackCoordinates) {
     // const raceStatProccessor = new RaceStatProccessor();
 
-    // raceStatProccessor.init({
-    //     radius,
-    //     startLineVector,
-    //     // checkpoints: null,
-    //     checkpoints,
-    //     checkPointTimeMeasure: 'default',
-    //     isDebug: true,
-    // });
+    GloabalRaceStatProccessor = new RaceStatProccessor();
 
-    // console.log('filePath:', filePath);
+    GloabalRaceStatProccessor.init({
+        radius,
+        startLineVector,
+        checkpoints,
+        checkPointTimeMeasure: 'default',
+        isDebug: true,
+    });
 
-    // const trackCoordinates = JSON.parse(fs.readFileSync(filePath, 'utf-8')); // Read file content
+    for (const gpsPoint of trackCoordinates) {
+        if (!gpsPoint) {
+            console.log('Total Laps:', GloabalRaceStatProccessor.raceState.lapCount);
+            console.log(`Best lap ${GloabalRaceStatProccessor.raceState.bestLapTimeNumber}:`, GloabalRaceStatProccessor.raceState.bestLapTime / 1000);
 
-    // for (const gpsPoint of trackCoordinates) {
-    //     if (!gpsPoint) {
-    //         console.log('Total Laps:', raceStatProccessor.raceState.lapCount);
-    //         console.log(`Best lap ${raceStatProccessor.raceState.bestLapTimeNumber}:`, raceStatProccessor.raceState.bestLapTime / 1000);
+            break;
+        }
 
-    //         break;
-    //     }
+        // console.log(i, gpsPoint.timestamp);
+        GloabalRaceStatProccessor.processGPSCoordinate(gpsPoint);
+    }
 
-    //     // console.log(i, gpsPoint.timestamp);
-    //     raceStatProccessor.processGPSCoordinate(gpsPoint);
-    // }
+    return {
+        lapCount: GloabalRaceStatProccessor.raceState.lapCount,
+        bestLapTimeNumber: GloabalRaceStatProccessor.raceState.bestLapTimeNumber,
+        lapTimesHistory: GloabalRaceStatProccessor.raceState.lapTimesHistory,
+        checkpointTimesHistory: GloabalRaceStatProccessor.raceState.checkpointTimesHistory,
+    };
+}
 
-    // return {
-    //     lapCount: raceStatProccessor.raceState.lapCount,
-    //     bestLapTimeNumber: raceStatProccessor.raceState.bestLapTimeNumber,
-    //     lapTimesHistory: raceStatProccessor.raceState.lapTimesHistory,
-    //     checkpointTimesHistory: raceStatProccessor.raceState.checkpointTimesHistory,
-    // };;
-});
+
+async function loadLrvFilesToTrackCoordinates(fileArray) {
+    const trackCoordinates = [];
+
+    for (let fileName of fileArray) {
+        const file = fs.readFileSync(fileName);
+
+        const extracted = await gpmfExtract(file);
+        const telemetry = await goproTelemetry(extracted, { GPS5Fix: 3 });
+
+        const gpsDataSamples = telemetry['1']['streams']['GPS5']['samples'];
+
+
+        for (const sample of gpsDataSamples) {
+            // console.log('sample', sample.value);
+            const [lat, lon, alt, speed, speed3d] = sample.value;
+            // rows?.push({latitude: conversions.lonToX(lon), longitude: conversions.latToY(lat), speed});
+            trackCoordinates?.push({ latitude: lat, longitude: lon, speed: Number(convertSpeed(speed)), timestamp: new Date(sample.date).getTime() });
+
+        }// for gpsDataSamples
+    }// for fileArray
+
+    trackCoordinates.sort((a, b) => a - b);
+    // const outputPath = `${outputDirJSONName}/${outputFileJSONName}-${getDateTime(timestamp)}.json`;
+    // const outputPath = `${outputDirJSONName}/${outputFileJSONName}.json`;
+
+    // console.log(`Telemetry saved as JSON(${outputPath})`, Buffer.from(JSON.stringify(rows)).byteLength / 10000000);
+
+    // fs.writeFileSync(outputPath, Buffer.from(JSON.stringify(rows)));
+
+    return trackCoordinates;
+};
+
+
+function convertSpeed(speed) {
+    return Number(speed * 3600 / 1000).toFixed(3)
+}
 
 
 app.on('window-all-closed', () => {

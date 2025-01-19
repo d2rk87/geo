@@ -8,8 +8,32 @@
 </head>
 
 <body>
-    <h1>Race Pace Converter</h1>
+    <h4>Race Pace Converter</h4>
     <div class="container">
+        <div container class="form-group">
+            <div class="input-group mb-1">
+                <div class="input-group-prepend">
+                    <span class="input-group-text" id="basic-addon1">Driver name</span>
+                </div>
+                <input type="text" class="form-control" placeholder="Driver name" aria-label="driverName"
+                    aria-describedby="basic-addon1" id="driverName" value="mykola">
+            </div>
+            <div class="input-group mb-1">
+                <div class="input-group-prepend">
+                    <span class="input-group-text" id="basic-addon1">Race name</span>
+                </div>
+                <input type="text" class="form-control" placeholder="Race name" aria-label="driverName"
+                    aria-describedby="basic-addon1" id="raceName" value="race1-kart11">
+            </div>
+            <div class="input-group mb-1">
+                <select class="form-select" aria-label="Default select example">
+                    <option selected>Open this select menu</option>
+                    <option value="daytona" selected>Daytona</option>
+                    <option value="nfs">NFS</option>
+                </select>
+            </div>
+        </div>
+
         <!-- <button type="button" class="btn btn-dark" id="openFileButton">Open File</button>
         <pre id="filePath">Selected file path will appear here...</pre> -->
         <!-- <div class="mb-3">
@@ -17,19 +41,23 @@
             <input class="form-control form-control-sm" id="fileInput" type="file">
         </div> -->
 
-        <!-- <button type="button" class="btn btn-dark" id="openFilesButton">Open Files</button>
+        <!-- 
         <ul id="fileList"></ul> -->
 
+
+
         <div class="container mt-5">
-            <h1 class="text-center">Selected Files</h1>
-            <button id="openFilesButton" class="btn btn-primary mb-3">Open .LRV Files</button>
+            <h4 class="text-center">Selected Files</h4>
+            <button id="openLRVFilesButton" class="btn btn-primary">Open .LRV Files</button>
+            <button type="button" class="btn btn-dark" id="openFilesButton">Open .json Files</button>
 
             <!-- Table to display selected files -->
-            <table class="table table-striped table-hover" id="fileTable">
+            <table class="table table-striped table-hover" id="fileTable" style="width: 90%; margin: 40px auto;">
                 <thead class="table-dark">
                     <tr>
                         <th>#</th>
                         <th>File Path</th>
+                        <th>File Type</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -38,28 +66,34 @@
             </table>
         </div>
 
+
         <div class="container mt-5">
+            <p class="container badge bg-primary text-wrap mt-5" id="status">
+                status
+            </p>
             <button type="button" class="btn btn-dark" id="executeBtn">Convert to Stat</button>
             <button type="button" class="btn btn-dark" id="saveKmlBtn">Save as .kml</button>
-            <!-- <p id="lapCount">Button not clicked yet.</p>
-        <p id="bestLapTimeNumber">Button not clicked yet.</p>
-        <p id="lapTimesHistory">Button not clicked yet.</p> -->
-            <table class="table table-striped table-hover table-bordered" style="width: 90%; margin: 20px auto;">
-                <thead class="table-dark">
-                    <tr>
-                        <th>Lap</th>
-                        <th>Time</th>
-                        <th>Prev Diff</th>
-                        <th>Best Diff</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <!-- Rows will be populated dynamically -->
-                </tbody>
-            </table>
+            <button type="button" class="btn btn-dark" id="saveJsonBtn">Save as .json</button>
+            <div class="container mt-5">
+                <table class="table table-striped table-hover table-bordered" id="lapStatsTableShort"
+                    style="width: 90%; margin: 40px auto;">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Lap</th>
+                            <th>Time</th>
+                            <th>Prev Diff</th>
+                            <th>Best Diff</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Rows will be populated dynamically -->
+                    </tbody>
+                </table>
+
+            </div>
 
             <div class="container mt-5">
-                <h1 class="text-center">Race Lap Statistics</h1>
+                <h4 class="text-center">Race Lap Statistics</h4>
                 <table class="table table-striped table-hover table-bordered" id="lapStatsTable">
                     <thead class="table-dark">
                         <tr>
@@ -77,6 +111,11 @@
                         <!-- Rows will be dynamically populated -->
                     </tbody>
                 </table>
+                <nav aria-label="Lap navigation">
+                    <ul class="pagination justify-content-center" id="pagination">
+                        <!-- Pagination items will be inserted here by JavaScript -->
+                    </ul>
+                </nav>
             </div>
         </div>
     </div>
@@ -87,7 +126,7 @@
             return `hsl(${hue * 10}, 50%, 80%)`;   // HSL color
         }
 
-        document.getElementById('openFilesButton').addEventListener('click', async () => {
+        document.getElementById('openLRVFilesButton').addEventListener('click', async () => {
             try {
                 const filePaths = await window.electronAPI.openMultipleFiles();
                 const tableBody = document.querySelector('#fileTable tbody');
@@ -103,6 +142,7 @@
                         row.innerHTML = `
                         <td>${index + 1}</td>
                         <td>${filePath}</td>
+                        <td>.lrv</td>
                         `;
                         tableBody.appendChild(row);
                     });
@@ -112,58 +152,29 @@
             }
         });
 
-        // Handle button click
-        document.getElementById('openFileButton').addEventListener('click', async () => {
-            const filePaths = await window.electronAPI.openFile();
-            document.getElementById('filePath').innerText = filePaths.length
-                ? `${filePaths[0]}`
-                : 'No file selected';
-        });
-
         // Listen for button clicks
         document.getElementById('executeBtn').addEventListener('click', async () => {
-            // const path = document.getElementById('filePath').textContent;
+            try {
+                const files = readRowsFilePath();
 
-            // const fileInput = document.getElementById('openFile');
-            // const file = fileInput.files[0];
-            // console.log('File name:', file.path);
+                document.getElementById('status').innerText = `start loading`;
 
-            // const path = file.path;
+                const {
+                    lapTimesHistory,
+                    bestLapTimeNumber,
+                    lapCount,
+                    checkpointTimesHistory,
+                    count,
+                } = await window.electronAPI.handleButtonExecute(files);
 
+                document.getElementById('status').innerText = `finish loading: Loaded ${count}`;
 
-            // const files = readRowsFilePath();
+                // populateLapTable(checkpointTimesHistory, bestLapTimeNumber);
 
-            const {
-                lapTimesHistory,
-                bestLapTimeNumber,
-                lapCount,
-                checkpointTimesHistory
-            } = await window.electronAPI.handleButtonClick('files');
-
-            document.getElementById('lapCount').innerText = `lapCount: ${lapCount}/${lapTimesHistory.length}`;
-            document.getElementById('bestLapTimeNumber').innerText = `bestLapTimeNumber: ${bestLapTimeNumber}`;
-
-            const tbody = document.querySelector('table tbody');
-
-            tbody.innerHTML = '';
-
-            lapTimesHistory.forEach((lapTime, index, arr) => {
-                const tr = document.createElement('tr');
-
-                const prevIndex = index !== 0 ? index - 1 : 0;
-                document.getElementById('lapTimesHistory').innerText = `lapTimesHistory: ${prevIndex}`;
-
-                tr.innerHTML = `
-                    <td>${index + 1}</td>
-                    <td>${formatTimeMs(lapTime)}</td>
-                    <td>${formatTimeMs((lapTime - arr[prevIndex] ?? 1))}</td>
-                    <td>${formatTimeMs((lapTime - arr[bestLapTimeNumber - 1]))}</td>
-                    `;
-
-                tbody.appendChild(tr);
-            });
-
-            populateLapTable(checkpointTimesHistory, bestLapTimeNumber);
+                renderLapTableShort();
+            } catch (error) {
+                window.electronAPI.frontDebug(error);
+            }
         });
 
         function populateLapTable(checkpointTimesHistory, bestLapTimeNumber) {
@@ -195,7 +206,54 @@
             }
         }
 
-        function formatTimeMs(milliseconds) {
+
+        async function renderLapTableShort() {
+            const raceStat = await electronAPI.apiGetRaceState();
+
+            window.electronAPI.frontDebug(raceStat);
+
+            const tbody = document.querySelector('#lapStatsTableShort tbody');
+
+            tbody.innerHTML = '';
+
+            const { lapTimesHistory, bestLapTimeNumber } = raceStat;
+            lapTimesHistory.forEach((lapTime, index, arr) => {
+                const tr = document.createElement('tr');
+
+                const prevIndex = index !== 0 ? index - 1 : 0;
+                // document.getElementById('lapTimesHistory').innerText = `lapTimesHistory: ${prevIndex}`;
+
+                tr.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${formatLapTimeMs(lapTime)}</td>
+                    <td>${formatLapTimeCutMs((lapTime - arr[prevIndex] ?? 1))}</td>
+                    <td>${formatLapTimeCutMs((lapTime - arr[bestLapTimeNumber - 1]))}</td>
+                    `;
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderLapTableFull() {
+            const tableBody = document.querySelector('#lapStatsTable tbody');
+
+            const raceStat = electronAPI.apiGetRaceState();
+
+            window.electronAPI.frontDebug('raceStat', raceStat);
+
+            tableBody.innerHTML = '';
+            const start = (page - 1) * rowsPerPage;
+            const end = start + rowsPerPage;
+            const pageData = data.slice(start, end);
+
+            pageData.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td>${item.id}</td><td>${item.name}</td><td>${item.age}</td>`;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function formatLapTimeMs(milliseconds) {
             if (isNaN(milliseconds)) return '00:00:000'; // Handle invalid values
 
             const isNegative = milliseconds < 0; // Check if the time is negative
@@ -206,21 +264,42 @@
             const seconds = totalSeconds % 60;
             const remainingMs = milliseconds % 1000;
 
-            const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}:${String(remainingMs).padStart(3, '0')}`;
-            return isNegative ? `-${formattedTime}` : `+${formattedTime}`; // Prefix with "-" if negative
+            const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(remainingMs).padStart(3, '0')}`;
+
+            return isNegative ? `${formattedTime}` : `${formattedTime}`; // Prefix with "-" if negative
+        }
+
+        function formatLapTimeCutMs(milliseconds) {
+            if (isNaN(milliseconds)) return '00:00:000'; // Handle invalid values
+
+            const isNegative = milliseconds < 0; // Check if the time is negative
+            milliseconds = Math.abs(milliseconds); // Work with the absolute value
+
+            const totalSeconds = Math.floor(milliseconds / 1000);
+            const remainingMs = milliseconds % 1000;
+
+            const formattedTime = `${String(totalSeconds).padStart(2, '0')}.${String(remainingMs).padStart(3, '0')}`;
+
+            return isNegative ? `+${formattedTime}` : `-${formattedTime}`; // Prefix with "-" if negative
         }
 
         function readRowsFilePath() {
             const tableBody = document.querySelector('#fileTable tbody');
             const rows = tableBody.querySelectorAll('tr'); // Select all rows
 
-            const rowData = [];
+            const files = [];
+            let type = '';
+
             rows.forEach((row, index) => {
                 const cells = row.querySelectorAll('td'); // Select all cells in the row
-                rowData.push(cells[1]?.textContent || 'N/A');
+                files.push(cells[1]?.textContent || 'N/A');
+                type = cells[2].textContent;
             });
 
-            return rowData;
+            return {
+                type,
+                files
+            };
         }
     </script>
 </body>
