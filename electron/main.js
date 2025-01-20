@@ -88,10 +88,13 @@ ipcMain.handle('dialog:openMultipleFiles', async (e, type) => {
 });
 
 // Handle button click
-ipcMain.handle('button:execute:clicked', async (event, filesPath) => {
-    console.log('button:execute:clicked', filesPath);
+ipcMain.handle('button:execute:clicked', async (event, input) => {
+    console.log('button:execute:clicked', input);
 
-    const { type, files, radius, correctionLon, correctionLat } = filesPath;
+    const { filesInfo, radius, correction } = input;
+
+    const { type, files } = filesInfo;
+    const { correctionLon, correctionLat, isEnabled } = correction;
 
     switch (type) {
         case '.LRV':
@@ -104,7 +107,15 @@ ipcMain.handle('button:execute:clicked', async (event, filesPath) => {
             break;
     }
 
-    const stat = await executeRaceStatistics(GloabalTrackCoordinates, radius, correctionLon, correctionLat);
+    const stat = await executeRaceStatistics({
+        trackCoordinates: [...GloabalTrackCoordinates],
+        radius,
+        correction: {
+            isEnabled,
+            correctionLon,
+            correctionLat,
+        },
+    });
 
     return {
         ...stat,
@@ -185,7 +196,8 @@ ipcMain.handle('front:debug', (event, logObject) => {
 
 
 
-async function executeRaceStatistics(trackCoordinates, radiusInput, correctionLon, correctionLat) {
+async function executeRaceStatistics(input) {
+    const { trackCoordinates, radiusInput, correctionLon, correctionLat } = input;
     // const raceStatProccessor = new RaceStatProccessor();
 
     GloabalRaceStatProccessor = new RaceStatProccessor();

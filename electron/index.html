@@ -2,76 +2,81 @@
 <html lang="en">
 
 <head>
+    <title>Race Pace Converter</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.js"></script>
+    <style>
+        :root {
+            --bs-body-font-size: 0.75rem;
+            /* Increase text size globally */
+            font-size: 0.85rem;
+        }
+    </style>
 </head>
 
 <body>
-    <h4>Race Pace Converter</h4>
+    <h5 class="text-center">Race Pace Dashboard</h5>
+
     <div class="container">
-        <div container class="form-group">
-            <div class="input-group mb-1">
-                <div class="input-group-prepend">
-                    <span class="input-group-text" id="basic-addon1">Driver name</span>
+        <div class="row">
+            <div class="form-group">
+                <div class="input-group mb-1">
+                    <div class="input-group-prepend">
+                        <span class="input-group-text">Driver name</span>
+                    </div>
+                    <input type="text" class="form-control" placeholder="Driver name" aria-label="driverName"
+                        id="driverName" value="mykola">
                 </div>
-                <input type="text" class="form-control" placeholder="Driver name" aria-label="driverName"
-                    aria-describedby="basic-addon1" id="driverName" value="mykola">
-            </div>
-            <div class="input-group mb-1">
-                <div class="input-group-prepend">
-                    <span class="input-group-text" id="basic-addon1">Race name</span>
+                <div class="input-group mb-1">
+                    <div class="input-group-prepend">
+                        <span class="input-group-text">Race name</span>
+                    </div>
+                    <input type="text" class="form-control" placeholder="Race name" aria-label="raceName" id="raceName"
+                        value="gopro-18.01.2025/race1-kart11">
                 </div>
-                <input type="text" class="form-control" placeholder="Race name" aria-label="raceName"
-                    aria-describedby="basic-addon1" id="raceName" value="gopro-18.01.2025/race1-kart11">
-            </div>
-            <div class="input-group mb-1">
-                <select class="form-select" aria-label="Default select example" id="trackName">
-                    <option selected>Open this select menu</option>
-                    <option value="daytona" selected>Daytona</option>
-                    <option value="nfs">NFS</option>
-                </select>
-            </div>
-            <div class="input-group mb-1">
-                <div class="input-group-prepend">
-                    <span class="input-group-text" id="basic-addon1">Gps Radius correction</span>
+                <div class="input-group mb-1">
+                    <select class="form-select" aria-label="Default select example" id="trackName">
+                        <option selected>Open this select menu</option>
+                        <option value="daytona" selected>Daytona</option>
+                        <option value="nfs">NFS</option>
+                    </select>
                 </div>
-                <input type="number" class="form-control" placeholder="Gps Radius correction"
-                    aria-describedby="basic-addon1" id="radius" value=3>
-            </div>
-            <div class="input-group mb-1">
-                <div class="input-group-prepend">
-                    <span class="input-group-text" id="basic-addon1">Gps Radius correction latitude meters</span>
+                <div class="input-group mb-1">
+                    <div class="input-group-prepend">
+                        <span class="input-group-text">Gps Radius correction</span>
+                    </div>
+                    <input type="number" class="form-control" placeholder="Gps Radius correction" id="radius" value=3>
                 </div>
-                <input type="number" class="form-control" placeholder="Gps Radius correction latitude meters"
-                    aria-describedby="basic-addon1" id="correctionLat" value=2.8>
-                <div class="input-group-prepend">
-                    <span class="input-group-text" id="basic-addon1">Gps Radius correction Lon meters</span>
+                <div class="input-group mb-1">
+                    <div class="input-group-prepend">
+                        <span class="input-group-text">Gps Radius correction latitude meters</span>
+                    </div>
+                    <input type="number" class="form-control" placeholder="Gps Radius correction latitude meters"
+                        id="correctionLat" value=2.8>
                 </div>
-                <input type="number" class="form-control" placeholder="Gps Radius correction Lon meters"
-                    aria-describedby="basic-addon1" id="correctionLon" value=-4.5>
+                <div class="input-group mb-1">
+                    <div class="input-group-prepend">
+                        <span class="input-group-text">Gps Radius correction Lon meters</span>
+                    </div>
+                    <input type="number" class="form-control" placeholder="Gps Radius correction Lon meters"
+                        id="correctionLon" value=-4.5>
+                </div>
             </div>
         </div>
-        <!-- <button type="button" class="btn btn-dark" id="openFileButton">Open File</button>
-        <pre id="filePath">Selected file path will appear here...</pre> -->
-        <!-- <div class="mb-3">
-            <label for="formFileSm" class="form-label">add your File</label>
-            <input class="form-control form-control-sm" id="fileInput" type="file">
-        </div> -->
-
-        <!-- 
-        <ul id="fileList"></ul> -->
-
-
-
-        <div class="container mt-5">
-            <h4 class="text-center">Selected Files</h4>
-            <button id="openLRVFilesButton" class="btn btn-primary">Open .LRV Files</button>
-            <button id="openJsonFilesButton" class="btn btn-dark">Open .json Files</button>
-
+        <div class="row">
+            <div class="col-3">
+                <button id="openLRVFilesButton" class="btn btn-primary">Open .LRV Files</button>
+            </div>
+            <div class="col-3">
+                <button id="openJsonFilesButton" class="btn btn-dark">Open .json Files</button>
+            </div>
+        </div>
+        <div class="row">
+            <h5 class="text-center">Selected Files</h5>
             <!-- Table to display selected files -->
-            <table class="table table-striped table-hover" id="fileTable" style="width: 90%; margin: 40px auto;">
+            <table class="table table-striped table-hover" id="fileTable">
                 <thead class="table-dark">
                     <tr>
                         <th>#</th>
@@ -84,253 +89,287 @@
                 </tbody>
             </table>
         </div>
-
-
-        <div class="container mt-5">
-            <p class="container badge bg-primary text-wrap mt-5" id="status">
-                status
-            </p>
-            <button type="button" class="btn btn-dark" id="executeBtn">Convert to Stat</button>
-            <button type="button" class="btn btn-dark" id="saveKmlBtn">Save as .kml</button>
-            <button type="button" class="btn btn-dark" id="saveJsonBtn">Save as .json</button>
-            <div class="container mt-5">
-                <table class="table table-striped table-hover table-bordered" id="lapStatsTableShort"
-                    style="width: 90%; margin: 40px auto;">
-                    <thead class="table-dark">
-                        <tr>
-                            <th>Lap</th>
-                            <th>Time</th>
-                            <th>Prev Diff</th>
-                            <th>Best Diff</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <!-- Rows will be populated dynamically -->
-                    </tbody>
-                </table>
-
+        <div class="row">
+            <div class="row">
+                <p class="badge bg-primary text-wrap mt-5" id="status">
+                    status
+                </p>
             </div>
 
-            <div class="container mt-5">
-                <h4 class="text-center">Race Lap Statistics</h4>
-                <table class="table table-striped table-hover table-bordered" id="lapStatsTable">
-                    <thead class="table-dark">
-                        <tr>
-                            <th>Lap Number</th>
-                            <th>Checkpoint Number</th>
-                            <th>Time (s)</th>
-                            <th>Diff by Best (s.ms)</th>
-                            <th>Diff by Previous (s.ms)</th>
-                            <th>Speed km/h</th>
-                            <th>Is Best</th>
-                            <th>Is Best Lap</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <!-- Rows will be dynamically populated -->
-                    </tbody>
-                </table>
-                <nav aria-label="Lap navigation">
-                    <ul class="pagination justify-content-center" id="pagination">
-                        <!-- Pagination items will be inserted here by JavaScript -->
-                    </ul>
-                </nav>
+            <div class="row">
+                <div class="col">
+                    <div class="row-5">
+                        <div class="col-3">
+                            <button type="button" class="btn btn-primary" id="executeBtn">Calculate Laps</button>
+                        </div>
+                        <div class="col-2 form-check">
+                            <input class="form-check-input" type="checkbox" value="" id="chekBoxCorrection">
+                            <label class="form-check-label" for="flexCheckDefault">
+                                Correction
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="col">
+                    <button type="button" class="btn btn-dark" id="saveKmlBtn">Save as .kml</button>
+                </div>
+                <div class="col">
+                    <button type="button" class="btn btn-dark" id="saveJsonBtn">Save as .json</button>
+                </div>
             </div>
-            <h1 style="text-align: center;">Lap Time Visualization</h1>
-            <div style="text-align: center;">
-                <label for="customRange2" class="form-label">Progrss step</label>
-                <input type="range" class="form-range" min="0" max="1" step="0.1" value="0.9" id="progressStepRange">
 
-                <label for="customRange2" class="form-label">Progrss line</label>
-                <input type="range" class="form-range" min="0" max="1" step="1" value="1" id="progressLineRange">
+            <div class="row">
+                <div class="col">
+                    <h6 class="text-center">Race Lap Statistics</h6>
+                    <table class="table table-striped table-hover table-bordered table-dark" id="lapStatsTableShort">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Lap</th>
+                                <th>Time</th>
+                                <th>Prev Diff</th>
+                                <th>Best Diff</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Rows will be populated dynamically -->
+                        </tbody>
+                    </table>
+                    <!-- </div> -->
+                    <!-- <div class="col"> -->
+                    <h6 class="text-center">Race Lap Checkpoints</h6>
+                    <table class="table table-striped table-hover table-bordered table-dark" id="lapStatsTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Lap Number</th>
+                                <th>Checkpoint Number</th>
+                                <th>Time (s)</th>
+                                <th>Diff by Best (s.ms)</th>
+                                <th>Diff by Previous (s.ms)</th>
+                                <th>Speed km/h</th>
+                                <th>Is Best</th>
+                                <th>Is Best Lap</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Rows will be dynamically populated -->
+                        </tbody>
+                    </table>
+                    <nav aria-label="Lap navigation">
+                        <ul class="pagination justify-content-center" id="pagination">
+                            <!-- Pagination items will be inserted here by JavaScript -->
+                        </ul>
+                    </nav>
+                    <!-- </div> -->
+                </div>
+                <div class="col">
+                    <div class="row">
+                        <div class="col-8">
+                            <label for="customRange2" class="form-label">Progress line</label>
+                            <input type="range" class="form-range" min="0" max="1" step="1" value="1"
+                                id="progressLineRange">
+                        </div>
+                        <div class="col-2">
+                            <label for="customRange2" class="form-label">Progress step</label>
+                            <input type="number" min="0" max="1" step="0.1" value="0.9" id="progressStepRange"
+                                class="form-control" />
+                        </div>
+                        <div class="col-2 d-flex justify-content-center align-items-center">
+                            <button id="pauseButton" class="btn btn-dark">Play</button>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <h6 class="text-center">Race Lap Visualization</h6>
+                        <div id="trackCanvas"></div>
+                    </div>
 
-                <button id="pauseButton" class="btn btn-dark">Play</button>
-                <div id="trackCanvas" style="width: 90%; margin: 40px auto;"></div>
+                </div>
             </div>
         </div>
-    </div>
 
-    <script>
-        // pagination-lap
-        let currentPage = 1;
+        <script>
+            // pagination-lap
+            let currentPage = 2;
 
-        //p5.chart
-        let progress = 0;  // Progress for interpolation (0 to 1)
-        let currentIndex = 0;  // Current index in trackData
-        let lapTime = 0;  // Total lap time in seconds
-        let isPaused = true;  // Pause/Resume flag
-        let lastUpdateTime;  // Track the last frame update time
-        let trackData = null;
-        let canvasWidth = 720;
-        let canvasHeight = 720;
-        let progressStep = 0.9;
-        let lapStartTimeStamp = 0;
-
-
-        // Bounding box for lat/lon normalization
-        let bounds = {
-            minLat: null,
-            maxLat: null,
-            minLon: null,
-            maxLon: null,
-        };
-
-        function generateColor(index, total) {
-            const hue = (index / total) * 360; // Distribute hues evenly
-            return `hsl(${hue * 10}, 50%, 80%)`;   // HSL color
-        }
-
-        const rangeInput = document.getElementById('progressStepRange').addEventListener('input', function () {
-            progressStep = Number(this.value ?? 0); // Update displayed value
-        });
+            //p5.chart
+            let progress = 0;  // Progress for interpolation (0 to 1)
+            let currentIndex = 0;  // Current index in trackData
+            let lapTime = 0;  // Total lap time in seconds
+            let isPaused = true;  // Pause/Resume flag
+            let lastUpdateTime;  // Track the last frame update time
+            let trackData = null;
+            let canvasWidth = 720;
+            let canvasHeight = 720;
+            let progressStep = 0.9;
+            let lapStartTimeStamp = 0;
 
 
-        document.getElementById('openLRVFilesButton').addEventListener('click', async () => {
-            try {
-                const fileType = '.LRV';
-                const filePaths = await window.electronAPI.openMultipleFiles(fileType);
-                const tableBody = document.querySelector('#fileTable tbody');
-                tableBody.innerHTML = ''; // Clear previous rows
+            // Bounding box for lat/lon normalization
+            let bounds = {
+                minLat: null,
+                maxLat: null,
+                minLon: null,
+                maxLon: null,
+            };
 
-                if (filePaths.length === 0) {
-                    const row = document.createElement('tr');
-                    row.innerHTML = '<td colspan="2" class="text-center">No files selected.</td>';
-                    tableBody.appendChild(row);
-                } else {
-                    filePaths.forEach((filePath, index) => {
+            function generateColor(index, total) {
+                const hue = (index / total) * 360; // Distribute hues evenly
+                return `hsl(${hue * 10}, 50%, 80%)`;   // HSL color
+            }
+
+            const rangeInput = document.getElementById('progressStepRange').addEventListener('input', function () {
+                progressStep = Number(this.value ?? 0); // Update displayed value
+            });
+
+
+            document.getElementById('openLRVFilesButton').addEventListener('click', async () => {
+                try {
+                    const fileType = '.LRV';
+                    const filePaths = await window.electronAPI.openMultipleFiles(fileType);
+                    const tableBody = document.querySelector('#fileTable tbody');
+                    tableBody.innerHTML = ''; // Clear previous rows
+
+                    if (filePaths.length === 0) {
                         const row = document.createElement('tr');
-                        row.innerHTML = `
+                        row.innerHTML = '<td colspan="2" class="text-center">No files selected.</td>';
+                        tableBody.appendChild(row);
+                    } else {
+                        filePaths.forEach((filePath, index) => {
+                            const row = document.createElement('tr');
+                            row.innerHTML = `
                         <td>${index + 1}</td>
                         <td>${filePath}</td>
                         <td>${fileType}</td>
                         `;
-                        tableBody.appendChild(row);
-                    });
+                            tableBody.appendChild(row);
+                        });
+                    }
+                } catch (error) {
+                    console.error('Error opening files:', error);
                 }
-            } catch (error) {
-                console.error('Error opening files:', error);
-            }
-        });
+            });
 
-        document.getElementById('openJsonFilesButton').addEventListener('click', async () => {
-            try {
-                const fileType = '.json';
-                const filePaths = await window.electronAPI.openMultipleFiles(fileType);
-                const tableBody = document.querySelector('#fileTable tbody');
-                tableBody.innerHTML = ''; // Clear previous rows
+            document.getElementById('openJsonFilesButton').addEventListener('click', async () => {
+                try {
+                    const fileType = '.json';
+                    const filePaths = await window.electronAPI.openMultipleFiles(fileType);
+                    const tableBody = document.querySelector('#fileTable tbody');
+                    tableBody.innerHTML = ''; // Clear previous rows
 
-                if (filePaths.length === 0) {
-                    const row = document.createElement('tr');
-                    row.innerHTML = '<td colspan="2" class="text-center">No files selected.</td>';
-                    tableBody.appendChild(row);
-                } else {
-                    filePaths.forEach((filePath, index) => {
+                    if (filePaths.length === 0) {
                         const row = document.createElement('tr');
-                        row.innerHTML = `
+                        row.innerHTML = '<td colspan="2" class="text-center">No files selected.</td>';
+                        tableBody.appendChild(row);
+                    } else {
+                        filePaths.forEach((filePath, index) => {
+                            const row = document.createElement('tr');
+                            row.innerHTML = `
                         <td>${index + 1}</td>
                         <td>${filePath}</td>
                         <td>${fileType}</td>
                         `;
-                        tableBody.appendChild(row);
-                    });
+                            tableBody.appendChild(row);
+                        });
+                    }
+                } catch (error) {
+                    console.error('Error opening files:', error);
                 }
-            } catch (error) {
-                console.error('Error opening files:', error);
-            }
-        });
-
-        document.getElementById('saveJsonBtn').addEventListener('click', async () => {
-            updateStatusBar('start saving json');
-            //driverName
-            const driverName = document.getElementById("driverName").value;
-            //raceName
-            const raceName = document.getElementById("raceName").value;
-
-            //trackName
-            const e = document.getElementById("trackName");
-            const value = e.value;
-            const trackName = e.options[e.selectedIndex].value;
-
-
-            const result = await window.electronAPI.apiSaveRaceStateToJson({
-                driverName,
-                raceName,
-                trackName,
             });
 
-            updateStatusBar('finished saving json');
-        });
+            document.getElementById('saveJsonBtn').addEventListener('click', async () => {
+                updateStatusBar('start saving json');
+                //driverName
+                const driverName = document.getElementById("driverName").value;
+                //raceName
+                const raceName = document.getElementById("raceName").value;
 
-        document.getElementById('saveKmlBtn').addEventListener('click', async () => {
-            updateStatusBar('start saving kml');
-            //driverName
-            const driverName = document.getElementById("driverName").value;
-            //raceName
-            const raceName = document.getElementById("raceName").value;
-
-            //trackName
-            const e = document.getElementById("trackName");
-            const value = e.value;
-            const trackName = e.options[e.selectedIndex].value;
+                //trackName
+                const e = document.getElementById("trackName");
+                const value = e.value;
+                const trackName = e.options[e.selectedIndex].value;
 
 
-            const result = await window.electronAPI.apiSaveRaceStateToKml({
-                driverName,
-                raceName,
-                trackName,
+                const result = await window.electronAPI.apiSaveRaceStateToJson({
+                    driverName,
+                    raceName,
+                    trackName,
+                });
+
+                updateStatusBar('finished saving json');
             });
 
-            updateStatusBar('finished saving kml');
-        });
-        // Listen for button clicks
-        document.getElementById('executeBtn').addEventListener('click', async () => {
-            try {
-                const files = readRowsFilePath();
-                files.radius = document.getElementById("radius").value;
+            document.getElementById('saveKmlBtn').addEventListener('click', async () => {
+                updateStatusBar('start saving kml');
+                //driverName
+                const driverName = document.getElementById("driverName").value;
+                //raceName
+                const raceName = document.getElementById("raceName").value;
 
-                files.correctionLat = document.getElementById("correctionLat").value;
-                files.correctionLon = document.getElementById("correctionLon").value;
+                //trackName
+                const e = document.getElementById("trackName");
+                const value = e.value;
+                const trackName = e.options[e.selectedIndex].value;
 
 
+                const result = await window.electronAPI.apiSaveRaceStateToKml({
+                    driverName,
+                    raceName,
+                    trackName,
+                });
 
-                document.getElementById('status').innerText = `start loading`;
+                updateStatusBar('finished saving kml');
+            });
+            // Listen for button clicks
+            document.getElementById('executeBtn').addEventListener('click', async () => {
+                try {
 
-                const {
-                    lapTimesHistory,
-                    bestLapTimeNumber,
-                    lapCount,
-                    checkpointTimesHistory,
-                    count,
-                } = await window.electronAPI.handleButtonExecute(files);
+                    const filesInfo = readRowsFilePath();
 
-                document.getElementById('status').innerText = `finish loading: Loaded ${count}`;
+                    const input = {
+                        filesInfo,
+                        radius: document.getElementById("radius").value,
+                        correction: {
+                            correctionLa: document.getElementById("correctionLat").value,
+                            correctionLon: document.getElementById("correctionLon").value,
+                            isEnabled: document.getElementById('chekBoxCorrection').checked,
+                        },
+                    }
 
-                await window.electronAPI.frontDebug('tableBody');
+                    document.getElementById('status').innerText = `start loading`;
 
-                renderLapTableWithCheckPoints();
-                renderLapTableShort();
-                // populateLapTable(checkpointTimesHistory, bestLapTimeNumber);
+                    const {
+                        lapTimesHistory,
+                        bestLapTimeNumber,
+                        lapCount,
+                        checkpointTimesHistory,
+                        count,
+                    } = await window.electronAPI.handleButtonExecute(input);
 
-            } catch (error) {
-                await window.electronAPI.frontDebug(error);
-            }
-        });
+                    document.getElementById('status').innerText = `finish loading: Loaded ${count}`;
 
-        function populateLapTable(checkpointTimesHistory, bestLapTimeNumber) {
-            const tableBody = document.querySelector('#lapStatsTable tbody');
+                    renderLapTableWithCheckPoints();
+                    renderLapTableShort();
+                    // populateLapTable(checkpointTimesHistory, bestLapTimeNumber);
 
-            tableBody.innerHTML = '';
+                } catch (error) {
+                    await window.electronAPI.frontDebug(error);
+                }
+            });
 
-            for (const lapKey of Object.keys(checkpointTimesHistory)) {
-                const checkpointTimes = Object.values(checkpointTimesHistory[lapKey]);
-                const totalLaps = Object.keys(checkpointTimesHistory).length;
-                const lapNumber = parseInt(lapKey, 10);
-                const rowColor = generateColor(lapNumber + 1, totalLaps); // Generate color for the lap
+            function populateLapTable(checkpointTimesHistory, bestLapTimeNumber) {
+                const tableBody = document.querySelector('#lapStatsTable tbody');
 
-                checkpointTimes.forEach((checkpoint) => {
-                    const row = document.createElement('tr');
-                    row.style.backgroundColor = rowColor; // Apply the generated colo
-                    row.innerHTML = `
+                tableBody.innerHTML = '';
+
+                for (const lapKey of Object.keys(checkpointTimesHistory)) {
+                    const checkpointTimes = Object.values(checkpointTimesHistory[lapKey]);
+                    const totalLaps = Object.keys(checkpointTimesHistory).length;
+                    const lapNumber = parseInt(lapKey, 10);
+                    const rowColor = generateColor(lapNumber + 1, totalLaps); // Generate color for the lap
+
+                    checkpointTimes.forEach((checkpoint) => {
+                        const row = document.createElement('tr');
+                        row.style.backgroundColor = rowColor; // Apply the generated colo
+                        row.innerHTML = `
                         <td>${checkpoint.lapNumber}</td>
                         <td>${checkpoint.checkpointNumber}</td>
                         <td>${formatTimeMs(checkpoint.timeMs)}</td>
@@ -340,61 +379,60 @@
                         <td class="${checkpoint.isBest ? 'text-success' : ''}">${checkpoint.isBest ? 'Best' : ''}</td>
                         <td class="">${bestLapTimeNumber === checkpoint.lapNumber ? 'Best' : ''}</td>
                     `;
-                    tableBody.appendChild(row);
-                });
-            }
-        }
-
-        async function renderLapTableShort() {
-            const raceStat = await electronAPI.apiGetRaceState();
-
-            const tbody = document.querySelector('#lapStatsTableShort tbody');
-
-            tbody.innerHTML = '';
-            //style="background-color: #90EE90;"
-            const { lapTimesHistory, bestLapTimeNumber } = raceStat;
-            lapTimesHistory.forEach((lapTime, index, arr) => {
-                const tr = document.createElement('tr');
-
-                if (index == bestLapTimeNumber - 1) {
-                    tr.style.backgroundColor = '#90EE90';
+                        tableBody.appendChild(row);
+                    });
                 }
-
-                const prevIndex = index !== 0 ? index - 1 : 0;
-                // document.getElementById('lapTimesHistory').innerText = `lapTimesHistory: ${prevIndex}`;
+            }
 
 
-                tr.innerHTML = `
+            async function renderLapTableShort() {
+                const raceStat = await electronAPI.apiGetRaceState();
+
+                const tbody = document.querySelector('#lapStatsTableShort tbody');
+
+                tbody.innerHTML = '';
+                //style="background-color: #90EE90;"
+                const { lapTimesHistory, bestLapTimeNumber } = raceStat;
+                lapTimesHistory.forEach((lapTime, index, arr) => {
+                    const tr = document.createElement('tr');
+
+                    if (index == bestLapTimeNumber - 1) {
+                        tr.style.backgroundColor = '#90EE90';
+                    }
+
+                    const prevIndex = index !== 0 ? index - 1 : 0;
+                    // document.getElementById('lapTimesHistory').innerText = `lapTimesHistory: ${prevIndex}`;
+
+
+                    tr.innerHTML = `
                     <td>${index + 1}</td>
                     <td>${formatLapTimeMs(lapTime)}</td>
                     <td>${formatLapTimeCutMs((lapTime - arr[prevIndex] ?? 1))}</td>
                     <td>${formatLapTimeCutMs((lapTime - arr[bestLapTimeNumber - 1]))}</td>
                     `;
 
-                tbody.appendChild(tr);
-            });
-        }
+                    tbody.appendChild(tr);
+                });
+            }
 
-        async function renderLapTableWithCheckPoints(page) {
-            try {
-                window.electronAPI.frontDebug('tableBody');
+            async function renderLapTableWithCheckPoints(page) {
+                try {
+                    const tableBody = document.querySelector('#lapStatsTable tbody');
+                    tableBody.innerHTML = "";
 
-                const tableBody = document.querySelector('#lapStatsTable tbody');
-                tableBody.innerHTML = "";
+                    const { checkpointTimesHistory, bestLapTimeNumber, lapsCoordinates } = await electronAPI.apiGetRaceState();
 
-                const { checkpointTimesHistory, bestLapTimeNumber, lapsCoordinates } = await electronAPI.apiGetRaceState();
+                    const lapKey = currentPage;
 
-                const lapKey = currentPage;
+                    const checkpointTimes = Object.values(checkpointTimesHistory[lapKey]);
+                    const totalLaps = Object.keys(checkpointTimesHistory).length;
+                    const lapNumber = parseInt(lapKey, 10);
+                    const rowColor = generateColor(lapNumber + 1, totalLaps); // Generate color for the lap
 
-                const checkpointTimes = Object.values(checkpointTimesHistory[lapKey]);
-                const totalLaps = Object.keys(checkpointTimesHistory).length;
-                const lapNumber = parseInt(lapKey, 10);
-                const rowColor = generateColor(lapNumber + 1, totalLaps); // Generate color for the lap
-
-                checkpointTimes.forEach((checkpoint) => {
-                    const row = document.createElement('tr');
-                    row.style.backgroundColor = rowColor; // Apply the generated colo
-                    row.innerHTML = `
+                    checkpointTimes.forEach((checkpoint) => {
+                        const row = document.createElement('tr');
+                        // row.style.backgroundColor = rowColor; // Apply the generated colo
+                        row.innerHTML = `
                         <td>${checkpoint.lapNumber}</td>
                         <td>${checkpoint.checkpointNumber}</td>
                         <td>${formatLapTimeMs(checkpoint.timeMs)}</td>
@@ -404,236 +442,235 @@
                         <td class="${checkpoint.isBest ? 'text-success' : ''}">${checkpoint.isBest ? 'Best' : ''}</td>
                         <td class="">${bestLapTimeNumber === checkpoint.lapNumber ? 'Best' : ''}</td>
                     `;
-                    tableBody.appendChild(row);
-                });
+                        tableBody.appendChild(row);
+                    });
 
 
-                displayPagination(totalLaps, bestLapTimeNumber);
+                    displayPagination(totalLaps, bestLapTimeNumber);
 
-                trackData = lapsCoordinates[lapKey].map(e => {
-                    return {
-                        latitude: e[0],
-                        longitude: e[1],
-                        speed: e[2]
-                    }
-                });
+                    trackData = lapsCoordinates[lapKey].map(e => {
+                        return {
+                            latitude: e[0],
+                            longitude: e[1],
+                            speed: e[2]
+                        }
+                    });
 
-                updateProgress();
-                // .reverse();
-            } catch (error) {
-                window.electronAPI.frontDebug(error);
+                    updateProgress();
+                    // .reverse();
+                } catch (error) {
+                    window.electronAPI.frontDebug(error);
+                }
             }
-        }
 
-        function updateStatusBar(status) {
-            document.getElementById('status').innerText = status;
-        }
+            function updateStatusBar(status) {
+                document.getElementById('status').innerText = status;
+            }
 
-        function displayPagination(lapCount, bestLapTimeNumber) {
-            const pagination = document.getElementById('pagination');
-            pagination.innerHTML = "";
+            function displayPagination(lapCount, bestLapTimeNumber) {
+                const pagination = document.getElementById('pagination');
+                pagination.innerHTML = "";
 
-            const pageCount = Math.ceil(lapCount ?? 1);
+                const pageCount = Math.ceil(lapCount ?? 1);
 
-            for (let i = 1; i <= pageCount; i++) {
-                const button = `<li class="page-item ${i === currentPage ? 'active' : ''}">
-                            <span class="page-link" onclick="changePage(${i})">${i == bestLapTimeNumber ? `${i}*` : i}</span>
+                for (let i = 1; i <= pageCount; i++) {
+                    const button = `<li class="page-item ${i === currentPage ? 'active' : ''} bg-dark">
+                            <span class="page-link bg-dark text-white" onclick="changePage(${i})">${i == bestLapTimeNumber ? `${i}*` : i}</span>
                            </li>`;
-                pagination.innerHTML += button;
-            }
-        }
-
-        function changePage(page) {
-            currentPage = page;
-            renderLapTableWithCheckPoints(page);
-        }
-
-        function formatLapTimeMs(milliseconds) {
-            if (isNaN(milliseconds)) return '00:00:000'; // Handle invalid values
-
-            const isNegative = milliseconds < 0; // Check if the time is negative
-            milliseconds = Math.abs(milliseconds); // Work with the absolute value
-
-            const totalSeconds = Math.floor(milliseconds / 1000);
-            const minutes = Math.floor(totalSeconds / 60);
-            const seconds = totalSeconds % 60;
-            const remainingMs = milliseconds % 1000;
-
-            const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(remainingMs).padStart(3, '0')}`;
-
-            return isNegative ? `${formattedTime}` : `${formattedTime}`; // Prefix with "-" if negative
-        }
-
-        function formatLapTimeCutMs(milliseconds) {
-            if (isNaN(milliseconds)) return '00:00:000'; // Handle invalid values
-
-            const isNegative = milliseconds < 0; // Check if the time is negative
-            milliseconds = Math.abs(milliseconds); // Work with the absolute value
-
-            const totalSeconds = Math.floor(milliseconds / 1000);
-            const remainingMs = milliseconds % 1000;
-
-            const formattedTime = `${String(totalSeconds).padStart(2, '0')}.${String(remainingMs).padStart(3, '0')}`;
-
-            return isNegative ? `-${formattedTime}` : `+${formattedTime}`; // Prefix with "-" if negative
-        }
-
-        function readRowsFilePath() {
-            const tableBody = document.querySelector('#fileTable tbody');
-            const rows = tableBody.querySelectorAll('tr'); // Select all rows
-
-            const files = [];
-            let type = '';
-
-            rows.forEach((row, index) => {
-                const cells = row.querySelectorAll('td'); // Select all cells in the row
-                files.push(cells[1]?.textContent || 'N/A');
-                type = cells[2].textContent;
-            });
-
-            return {
-                type,
-                files
-            };
-        }
-
-        function setup() {
-            const canvas = createCanvas(canvasWidth, canvasHeight);
-            canvas.parent('trackCanvas'); // Attach the canvas to the DIV
-
-            const rangeInput = document.getElementById('progressLineRange').addEventListener('input', function () {
-                currentIndex = Number(this.value ?? 0); // Update displayed value
-            });
-
-            // background(450);
-            // createCanvas(canvasWidth, canvasHeight);
-            // Pause button functionality
-            document.getElementById("pauseButton").addEventListener("click", () => {
-                isPaused = !isPaused;
-                document.getElementById("pauseButton").innerText = isPaused ? "Resume" : "Pause";
-                togglePause();
-            });
-        }
-
-
-        function draw() {
-            if (!trackData?.length) {
-                return;
+                    pagination.innerHTML += button;
+                }
             }
 
-            document.getElementById('progressLineRange').max = trackData?.length;
+            function changePage(page) {
+                currentPage = page;
+                renderLapTableWithCheckPoints(page);
+            }
 
-            background(240);
+            function formatLapTimeMs(milliseconds) {
+                if (isNaN(milliseconds)) return '00:00:000'; // Handle invalid values
 
-            calculateBounds();
+                const isNegative = milliseconds < 0; // Check if the time is negative
+                milliseconds = Math.abs(milliseconds); // Work with the absolute value
 
-            // Draw the track
-            for (let i = 0; i < trackData.length - 1; i++) {
-                const start = mapToCanvas(trackData[i]);
-                const end = mapToCanvas(trackData[i + 1]);
-                const speed = trackData[i].speed;
+                const totalSeconds = Math.floor(milliseconds / 1000);
+                const minutes = Math.floor(totalSeconds / 60);
+                const seconds = totalSeconds % 60;
+                const remainingMs = milliseconds % 1000;
 
-                if (!lapStartTimeStamp) {
-                    lapStartTimeStamp = start.timestamp;
+                const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(remainingMs).padStart(3, '0')}`;
+
+                return isNegative ? `${formattedTime}` : `${formattedTime}`; // Prefix with "-" if negative
+            }
+
+            function formatLapTimeCutMs(milliseconds) {
+                if (isNaN(milliseconds)) return '00:00:000'; // Handle invalid values
+
+                const isNegative = milliseconds < 0; // Check if the time is negative
+                milliseconds = Math.abs(milliseconds); // Work with the absolute value
+
+                const totalSeconds = Math.floor(milliseconds / 1000);
+                const remainingMs = milliseconds % 1000;
+
+                const formattedTime = `${String(totalSeconds).padStart(2, '0')}.${String(remainingMs).padStart(3, '0')}`;
+
+                return isNegative ? `-${formattedTime}` : `+${formattedTime}`; // Prefix with "-" if negative
+            }
+
+            function readRowsFilePath() {
+                const tableBody = document.querySelector('#fileTable tbody');
+                const rows = tableBody.querySelectorAll('tr'); // Select all rows
+
+                const files = [];
+                let type = '';
+
+                rows.forEach((row, index) => {
+                    const cells = row.querySelectorAll('td'); // Select all cells in the row
+                    files.push(cells[1]?.textContent || 'N/A');
+                    type = cells[2].textContent;
+                });
+
+                return {
+                    type,
+                    files
+                };
+            }
+
+            function setup() {
+                const canvas = createCanvas(canvasWidth, canvasHeight);
+                canvas.parent('trackCanvas'); // Attach the canvas to the DIV
+
+                const rangeInput = document.getElementById('progressLineRange').addEventListener('input', function () {
+                    currentIndex = Number(this.value ?? 0); // Update displayed value
+                });
+
+                // background(450);
+                // createCanvas(canvasWidth, canvasHeight);
+                // Pause button functionality
+                document.getElementById("pauseButton").addEventListener("click", () => {
+                    isPaused = !isPaused;
+                    document.getElementById("pauseButton").innerText = isPaused ? "Resume" : "Pause";
+                    togglePause();
+                });
+            }
+
+            function draw() {
+                if (!trackData?.length) {
+                    return;
                 }
 
-                const colorValue = map(speed, 0, 80, 240, 0); // Adjust max speed to 80
+                document.getElementById('progressLineRange').max = trackData?.length;
 
-                stroke(color(255 - colorValue, colorValue, 170)); // RGB color based on speed
+                background(240);
 
-                strokeWeight(10);
-                line(start.x, start.y, end.x, end.y); // Draw track segment
-            }
+                calculateBounds();
 
-            // Draw last checkpoint
-            const lastPoint = mapToCanvas(trackData[trackData.length - 1]);
-            circle(lastPoint.x, lastPoint.y, 8);
+                // Draw the track
+                for (let i = 0; i < trackData.length - 1; i++) {
+                    const start = mapToCanvas(trackData[i]);
+                    const end = mapToCanvas(trackData[i + 1]);
+                    const speed = trackData[i].speed;
 
-            // Interpolate moving point
-            if (currentIndex < trackData.length - 1) {
-                const start = trackData[currentIndex];
-                const end = trackData[currentIndex + 1];
-                const startPos = mapToCanvas(start);
-                const endPos = mapToCanvas(end);
+                    if (!lapStartTimeStamp) {
+                        lapStartTimeStamp = start.timestamp;
+                    }
 
-                // Interpolate position
-                const x = lerp(startPos.x, endPos.x, progress);
-                const y = lerp(startPos.y, endPos.y, progress);
+                    const colorValue = map(speed, 0, 80, 240, 0); // Adjust max speed to 80
 
-                // Calculate lap time based on timestamps
-                const timeDifference = (end.timestamp - lapStartTimeStamp) / 1000;  // Convert milliseconds to seconds
+                    stroke(color(255 - colorValue, colorValue, 170)); // RGB color based on speed
 
-
-                // Draw the moving point
-                fill('green');
-                noStroke();
-                circle(x, y, 12); // Moving point
-
-                // Show coordinates below the track
-                fill(0);
-                textAlign(RIGHT, TOP)
-                text(`Lat: ${Number(start.latitude).toFixed(10)}, Lon: ${Number(start.longitude).toFixed(10)}, Speed: ${(start.speed).toFixed(3)} km/h`, width, height - 15);
-                text(`Checkpoint: ${currentIndex + 1}/${trackData.length}`, width - 20, 50);
-
-                if (!isPaused) {
-                    progress += progressStep;
+                    strokeWeight(10);
+                    line(start.x, start.y, end.x, end.y); // Draw track segment
                 }
 
+                // Draw last checkpoint
+                const lastPoint = mapToCanvas(trackData[trackData.length - 1]);
+                circle(lastPoint.x, lastPoint.y, 8);
 
-                if (progress >= 1) {
-                    progress = 0; // Reset progress
-                    currentIndex++; // Move to the next segment
-                    document.getElementById('progressLineRange').value = currentIndex;
+                // Interpolate moving point
+                if (currentIndex < trackData.length - 1) {
+                    const start = trackData[currentIndex];
+                    const end = trackData[currentIndex + 1];
+                    const startPos = mapToCanvas(start);
+                    const endPos = mapToCanvas(end);
+
+                    // Interpolate position
+                    const x = lerp(startPos.x, endPos.x, progress);
+                    const y = lerp(startPos.y, endPos.y, progress);
+
+                    // Calculate lap time based on timestamps
+                    const timeDifference = (end.timestamp - lapStartTimeStamp) / 1000;  // Convert milliseconds to seconds
+
+
+                    // Draw the moving point
+                    fill('green');
+                    noStroke();
+                    circle(x, y, 12); // Moving point
+
+                    // Show coordinates below the track
+                    fill(0);
+                    textAlign(RIGHT, TOP)
+                    text(`Lat: ${Number(start.latitude).toFixed(10)}, Lon: ${Number(start.longitude).toFixed(10)}, Speed: ${(start.speed).toFixed(3)} km/h`, width, height - 15);
+                    text(`Checkpoint: ${currentIndex + 1}/${trackData.length}`, width - 20, 50);
+
+                    if (!isPaused) {
+                        progress += progressStep;
+                    }
+
+
+                    if (progress >= 1) {
+                        progress = 0; // Reset progress
+                        currentIndex++; // Move to the next segment
+                        document.getElementById('progressLineRange').value = currentIndex;
+                    }
+                } else {
+                    // Reset when done
+                    fill(0);
+                    textSize(16);
+                    textAlign(CENTER);
+                    text('Track Completed', width / 2, height - 50);
                 }
-            } else {
-                // Reset when done
-                fill(0);
-                textSize(16);
-                textAlign(CENTER);
-                text('Track Completed', width / 2, height - 50);
-            }
-        }
-
-        // Function to update progress based on timestamps
-        function updateProgress(progress, index, total) {
-            currentIndex = currentIndex ?? 0;
-            progress = progress ?? 0;
-            lapStartTimeStamp = 0;
-
-            const rangeInput = document.getElementById('progressLineRange').max = total ?? 100000;
-        }
-
-        // Function to toggle pause/resume
-        function togglePause() {
-            // isPaused = !isPaused;
-
-            // if (!isPaused) {
-
-            // }
-            if (currentIndex == trackData.length - 1) {
-                currentIndex = 0
-            }
-        }
-
-        // Map lat/lon to canvas coordinates
-        function mapToCanvas({ latitude, longitude }) {
-            const x = map(longitude, bounds.minLon, bounds.maxLon, 50, canvasWidth - 50);
-            const y = map(latitude, bounds.minLat, bounds.maxLat, canvasHeight - 50, 50); // Invert Y-axis
-            return { x, y };
-        }
-
-        // Calculate bounds for latitude and longitude
-        function calculateBounds() {
-            if (bounds.minLat) {
-                return;
             }
 
-            bounds.minLat = min(trackData.map(d => d.latitude));
-            bounds.maxLat = max(trackData.map(d => d.latitude));
-            bounds.minLon = min(trackData.map(d => d.longitude));
-            bounds.maxLon = max(trackData.map(d => d.longitude));
-        }
-    </script>
+            // Function to update progress based on timestamps
+            function updateProgress(progress, index, total) {
+                currentIndex = currentIndex ?? 0;
+                progress = progress ?? 0;
+                lapStartTimeStamp = 0;
+
+                const rangeInput = document.getElementById('progressLineRange').max = total ?? 100000;
+            }
+
+            // Function to toggle pause/resume
+            function togglePause() {
+                // isPaused = !isPaused;
+
+                // if (!isPaused) {
+
+                // }
+                if (currentIndex == trackData.length - 1) {
+                    currentIndex = 0
+                }
+            }
+
+            // Map lat/lon to canvas coordinates
+            function mapToCanvas({ latitude, longitude }) {
+                const x = map(longitude, bounds.minLon, bounds.maxLon, 15, canvasWidth - 15);
+                const y = map(latitude, bounds.minLat, bounds.maxLat, canvasHeight - 15, 15); // Invert Y-axis
+                return { x, y };
+            }
+
+            // Calculate bounds for latitude and longitude
+            function calculateBounds() {
+                if (bounds.minLat) {
+                    return;
+                }
+
+                bounds.minLat = min(trackData.map(d => d.latitude));
+                bounds.maxLat = max(trackData.map(d => d.latitude));
+                bounds.minLon = min(trackData.map(d => d.longitude));
+                bounds.maxLon = max(trackData.map(d => d.longitude));
+            }
+        </script>
 </body>
 
 </html>
