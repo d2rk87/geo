@@ -3,14 +3,15 @@ const gpmfExtract = require('gpmf-extract');
 const goproTelemetry = require(`gopro-telemetry`);
 const palettes = require('nice-color-palettes');
 const path = require('path');
+const fs = require('fs');
+
+
+const { RaceStatProccessor } = require(path.join(__dirname, 'bin', 'track-stat-stream'));
+const { startLineVector, checkpoints, radius } = require(path.join(__dirname, 'configs', 'daytona'));
+
 
 let mainWindow;
 const { app, BrowserWindow, dialog, ipcMain } = require('electron');
-const { RaceStatProccessor } = require('./bin/track-stat-stream');
-const { startLineVector, checkpoints, radius } = require('./configs/daytona');
-
-const fs = require('fs');
-const { console } = require('inspector');
 
 let GloabalRaceStatProccessor = null;
 let GloabalTrackCoordinates = null;
@@ -23,19 +24,41 @@ app.on('ready', () => {
         width: 800,
         height: 600,
         webPreferences: {
-            preload: __dirname + '/preload.js', // For secure communication
+            preload: path.join(__dirname, 'preload.js'),
             nodeIntegration: false, // Recommended to keep false
             contextIsolation: true,
         },
     });
 
-    mainWindow.loadFile('index.html');
+    mainWindow.loadFile(path.join(__dirname, 'index.html'));
 
     mainWindow.on('closed', () => {
         mainWindow = null;
     });
 
-    // mainWindow.webContents.openDevTools();
+    mainWindow.webContents.openDevTools();
+});
+
+app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+        app.quit();
+    }
+});
+
+
+app.on('activate', () => {
+    if (mainWindow === null) {
+        mainWindow = new BrowserWindow({
+            width: 800,
+            height: 600,
+            webPreferences: {
+                preload: path.join(__dirname, 'preload.js'),
+                nodeIntegration: false,
+                contextIsolation: true,
+            },
+        });
+        mainWindow.loadFile(path.join(__dirname, 'index.html'));
+    }
 });
 
 // Handle the file-open request
@@ -327,26 +350,4 @@ function adjustCoordinates(latitude, longitude, latAdjustmentMeters, lonAdjustme
 
     return { latitude: newLatitude, longitude: newLongitude };
 }
-
-app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
-        app.quit();
-    }
-});
-
-
-app.on('activate', () => {
-    if (mainWindow === null) {
-        mainWindow = new BrowserWindow({
-            width: 800,
-            height: 600,
-            webPreferences: {
-                preload: __dirname + '/preload.js',
-                nodeIntegration: false,
-                contextIsolation: true,
-            },
-        });
-        mainWindow.loadFile('index.html');
-    }
-});
 

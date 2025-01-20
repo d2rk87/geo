@@ -10,3 +10,5 @@ races/
 seeds/
 
 .DS_Store
+
+dist/

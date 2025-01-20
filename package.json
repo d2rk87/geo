@@ -1,10 +1,12 @@
 {
   "name": "geo",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "./electron/main.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start-electron": "electron ./electron/main.js"
+    "start-electron": "electron ./electron/main.js",
+    "build-mac": "electron-builder --mac",
+    "build": "electron-builder"
   },
   "author": "",
   "license": "ISC",
@@ -30,6 +32,33 @@
   "devDependencies": {
     "@types/node": "^22.10.6",
     "electron": "^34.0.0",
+    "electron-builder": "^25.1.8",
     "ts-node": "^10.9.2"
+  },
+  "build": {
+    "appId": "com.mycompany.myapp",
+    "productName": "MyElectronApp",
+    "copyright": "© 2024",
+    "files": [
+      "./electron/main.js",
+      "./electron/index.html",
+      "./electron/preload.js",
+      "./electron/src/**/*",
+      "./electron/bin/**/*",
+      "./electron/configs/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "assets/icon.icns",
+      "identity": "4EC53B84666F26D88F1E1BF14796ACCF72EB2993"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "assets/icon.png"
+    }
   }
 }
