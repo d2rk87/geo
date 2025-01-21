@@ -261,7 +261,9 @@ async function loadLrvFilesToTrackCoordinates(fileArray, correctionLat, correcti
         const file = fs.readFileSync(fileName);
 
         const extracted = await gpmfExtract(file);
-        const telemetry = await goproTelemetry(extracted, { GPS5Fix: 3 });
+        // const telemetry = await goproTelemetry(extracted, { GPS5Fix: 3 });
+        const telemetry = await goproTelemetry(extracted);
+
 
         const gpsDataSamples = telemetry['1']['streams']['GPS5']['samples'];
 
