@@ -16,7 +16,7 @@
     </style>
 </head>
 
-<body>
+<body style="background-color: #05050593; color: white;">
     <h5 class="text-center">Race Pace Dashboard</h5>
 
     <div class="container">
@@ -202,6 +202,15 @@
             let progressStep = 0.9;
             let lapStartTimeStamp = 0;
 
+            let mapImg;
+            const apiKey = "";
+
+            let lon = 33.375431;  // Example: New York latitude
+            let lat = 35.052778; // Example: New York longitude
+            let zoom = 18;  // Zoom level (1 - 20)
+            let mapWidth = 800;
+            let mapHeight = 800;
+            let google = false;
 
             // Bounding box for lat/lon normalization
             let bounds = {
@@ -553,14 +562,27 @@
                 });
             }
 
+            // function preload(lat, lon, mapWidth, mapWidth, mapHeight) {
+            function preload() {
+                if (google) {
+                    // Construct the Google Maps Static API URL
+                    let mapURL = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lon}&zoom=${zoom}&size=${mapWidth}x${mapHeight}&maptype=satellite&key=${apiKey}`;
+
+                    mapImg = loadImage(mapURL);  // Load Google Maps image
+                }
+            };
+
             function draw() {
                 if (!trackData?.length) {
                     return;
                 }
-
                 document.getElementById('progressLineRange').max = trackData?.length;
 
-                background(240);
+                if (google) {
+                    image(mapImg, -9, -45, width, height);
+                }
+
+                background('#050505af');
 
                 calculateBounds();
 
@@ -569,22 +591,34 @@
                     const start = mapToCanvas(trackData[i]);
                     const end = mapToCanvas(trackData[i + 1]);
                     const speed = trackData[i].speed;
+                    const nexSpeed = trackData[i + 1]?.speed ?? 0;
 
                     if (!lapStartTimeStamp) {
                         lapStartTimeStamp = start.timestamp;
                     }
 
-                    const colorValue = map(speed, 0, 80, 240, 0); // Adjust max speed to 80
+                    const contrast = 500;
+                    const maxSpeed = 80
 
-                    stroke(color(255 - colorValue, colorValue, 170)); // RGB color based on speed
+                    const colorValue = map(speed, 0, maxSpeed, contrast, 0); // Adjust max speed to 80
 
-                    strokeWeight(10);
+                    const rgbPalet = 0; // red
+                    stroke(color(255 - colorValue, colorValue, rgbPalet)); // RGB color based on speed
+
+                    strokeWeight(8);
                     line(start.x, start.y, end.x, end.y); // Draw track segment
+                    //
+                    if (speed - nexSpeed > 1) {
+                        fill('red');
+                        circle(start.x, start.y, 8);
+                    }
                 }
 
                 // Draw last checkpoint
-                const lastPoint = mapToCanvas(trackData[trackData.length - 1]);
-                circle(lastPoint.x, lastPoint.y, 8);
+                // fill('red');
+                // const lastPoint = mapToCanvas(trackData[trackData.length - 1]);
+                // circle(lastPoint.x, lastPoint.y, 10);
+                // rect(lastPoint.x, lastPoint.y, lastPoint.x - 100, lastPoint.y);
 
                 // Interpolate moving point
                 if (currentIndex < trackData.length - 1) {
@@ -602,12 +636,14 @@
 
 
                     // Draw the moving point
-                    fill('green');
+                    fill('purple');
                     noStroke();
                     circle(x, y, 12); // Moving point
 
                     // Show coordinates below the track
                     fill(0);
+                    fill('purple');
+
                     textAlign(RIGHT, TOP)
                     text(`Lat: ${Number(start.latitude).toFixed(10)}, Lon: ${Number(start.longitude).toFixed(10)}, Speed: ${(start.speed).toFixed(3)} km/h`, width, height - 15);
                     text(`Checkpoint: ${currentIndex + 1}/${trackData.length}`, width - 20, 50);
@@ -654,8 +690,12 @@
 
             // Map lat/lon to canvas coordinates
             function mapToCanvas({ latitude, longitude }) {
-                const x = map(longitude, bounds.minLon, bounds.maxLon, 15, canvasWidth - 15);
-                const y = map(latitude, bounds.minLat, bounds.maxLat, canvasHeight - 15, 15); // Invert Y-axis
+                // const zoom = 165; // google 
+
+                const zoom = 30; // google 
+
+                const x = map(longitude, bounds.minLon, bounds.maxLon, zoom, canvasWidth - zoom);
+                const y = map(latitude, bounds.minLat, bounds.maxLat, canvasHeight - zoom, zoom); // Invert Y-axis
                 return { x, y };
             }
 
