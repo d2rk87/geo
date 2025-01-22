@@ -197,7 +197,8 @@ ipcMain.handle('front:debug', (event, logObject) => {
 
 
 async function executeRaceStatistics(input) {
-    const { trackCoordinates, radiusInput, correctionLon, correctionLat } = input;
+    const { trackCoordinates, radiusInput } = input;
+    const { correctionLon, correctionLat, isEnabled } = input.correction;
     // const raceStatProccessor = new RaceStatProccessor();
 
     GloabalRaceStatProccessor = new RaceStatProccessor();
@@ -223,14 +224,19 @@ async function executeRaceStatistics(input) {
         }
 
         // console.log(i, gpsPoint.timestamp);
-        if (correctionLon || correctionLat) {
+        if (isEnabled) {
             const { latitude, longitude } = adjustCoordinates(gpsPoint.latitude, gpsPoint.longitude, correctionLat ?? 0, correctionLon ?? 0);
 
             gpsPoint.latitude = latitude;
             gpsPoint.longitude = longitude;
         }
 
-        GloabalRaceStatProccessor.processGPSCoordinate(gpsPoint);
+        const lapsDetected = GloabalRaceStatProccessor.processGPSCoordinate(gpsPoint);
+
+        if (lapsDetected) {
+            GloabalRaceStatProccessor.processGPSCoordinate(gpsPoint);
+        }
+
         endTimeTimestamp = gpsPoint.timestamp;
     }
 

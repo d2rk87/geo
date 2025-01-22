@@ -8,14 +8,19 @@ let lapTime = 0;  // Total lap time in seconds
 let isPaused = true;  // Pause/Resume flag
 let lastUpdateTime;  // Track the last frame update time
 let trackData = null;
-let canvasWidth = 720;
-let canvasHeight = 720;
+let canvasHeight = 700;
+let canvasWidth = 700;
 let progressStep = 0.9;
 let speedThreshold = 1;
+let speedLooses = 0;
+let speedContrastd = 500;
 
 let lapStartTimeStamp = 0;
 
+let trackMap;
+let polyline
 let mapImg;
+
 const apiKey = "";
 
 let lon = 33.375431;  // Example: New York latitude
@@ -141,7 +146,7 @@ document.getElementById('executeBtn').addEventListener('click', async () => {
             filesInfo,
             radius: document.getElementById("radius").value,
             correction: {
-                correctionLa: document.getElementById("correctionLat").value,
+                correctionLat: document.getElementById("correctionLat").value,
                 correctionLon: document.getElementById("correctionLon").value,
                 isEnabled: document.getElementById('chekBoxCorrection').checked,
             },
@@ -189,7 +194,7 @@ function populateLapTable(checkpointTimesHistory, bestLapTimeNumber) {
                         <td>${formatTimeMs(checkpoint.diffByBest)}</td>
                         <td>${formatTimeMs(checkpoint.diffByPrev)}</td>
                         <td>${checkpoint.speed}</td>
-                        <td class="${checkpoint.isBest ? 'text-success' : ''}">${checkpoint.isBest ? 'Best' : ''}</td>
+                        <td class="${checkpoint.isBest ? 'text-success bg-gradient-success' : ''}">${checkpoint.isBest ? 'Best' : ''}</td>
                         <td class="">${bestLapTimeNumber === checkpoint.lapNumber ? 'Best' : ''}</td>
                     `;
             tableBody.appendChild(row);
@@ -210,7 +215,7 @@ async function renderLapTableShort() {
         const tr = document.createElement('tr');
 
         if (index == bestLapTimeNumber - 1) {
-            tr.style.backgroundColor = '#90EE90';
+            tr.classList.add('table-success');
         }
 
         const prevIndex = index !== 0 ? index - 1 : 0;
@@ -230,6 +235,7 @@ async function renderLapTableShort() {
 
 async function renderLapTableWithCheckPoints(page) {
     try {
+        progress = 2;
         const tableBody = document.querySelector('#lapStatsTable tbody');
         tableBody.innerHTML = "";
 
@@ -269,6 +275,8 @@ async function renderLapTableWithCheckPoints(page) {
             }
         });
 
+        drawTrackOnOpenMap(trackData);
+
         updateProgress();
         // .reverse();
     } catch (error) {
@@ -280,18 +288,62 @@ function updateStatusBar(status) {
     document.getElementById('status').innerText = status;
 }
 
+
 function displayPagination(lapCount, bestLapTimeNumber) {
     const pagination = document.getElementById('pagination');
-    pagination.innerHTML = "";
+    pagination.innerHTML = "";  // Clear existing pagination
 
-    const pageCount = Math.ceil(lapCount ?? 1);
+    const totalPages = Math.ceil(lapCount ?? 1);
+    const maxPagesToShow = 10;
 
-    for (let i = 1; i <= pageCount; i++) {
-        const button = `<li class="page-item ${i === currentPage ? 'active' : ''} bg-dark">
-                            <span class="page-link bg-dark text-white" onclick="changePage(${i})">${i == bestLapTimeNumber ? `${i}*` : i}</span>
-                           </li>`;
-        pagination.innerHTML += button;
+    // Calculate start and end page numbers
+    let startPage = Math.max(1, currentPage - Math.floor(maxPagesToShow / 2));
+    let endPage = startPage + maxPagesToShow - 1;
+
+    if (endPage > totalPages) {
+        endPage = totalPages;
+        startPage = Math.max(1, endPage - maxPagesToShow + 1);
     }
+
+    // Create Previous Button
+    if (currentPage > 1) {
+        const prevButton = createPageItem("Prev", currentPage - 1);
+        pagination.appendChild(prevButton);
+    }
+
+    // Create Page Number Buttons
+    for (let i = startPage; i <= endPage; i++) {
+        const pageButton = createPageItem(i === bestLapTimeNumber ? `${i}*` : i, i, i === currentPage);
+        pagination.appendChild(pageButton);
+    }
+
+    // Create Next Button
+    if (currentPage < totalPages) {
+        const nextButton = createPageItem("Next", currentPage + 1);
+        pagination.appendChild(nextButton);
+    }
+}
+
+
+// Function to create a pagination item (li element)
+function createPageItem(text, page, isActive = false) {
+    const li = document.createElement('li');
+    li.classList.add('page-item');
+    if (isActive) {
+        li.classList.add('active');
+    }
+
+    const link = document.createElement('a');
+    link.classList.add('page-link', 'bg-dark', 'text-white');
+    link.href = "#";
+    link.textContent = text;
+    link.addEventListener('click', (event) => {
+        event.preventDefault();  // Prevent page jump to top
+        changePage(page);
+    });
+
+    li.appendChild(link);
+    return li;
 }
 
 function changePage(page) {
@@ -364,6 +416,13 @@ function setup() {
         speedThreshold = Number(this.value ?? 0); // Update displayed value
     });
 
+    document.getElementById('speedContrastdRange').addEventListener('input', function () {
+        speedContrastd = Number(this.value ?? 0); // Update displayed value
+    });
+
+
+
+    // 
 
     // background(450);
     // createCanvas(canvasWidth, canvasHeight);
@@ -391,9 +450,9 @@ function draw() {
     }
     document.getElementById('progressLineRange').max = trackData?.length;
 
-    if (google) {
-        image(mapImg, -9, -45, width, height);
-    }
+    // if (google) {
+    //     image(mapImg, -9, -45, width, height);
+    // }
 
     background('#050505af');
 
@@ -410,21 +469,21 @@ function draw() {
             lapStartTimeStamp = start.timestamp;
         }
 
-        const contrast = 500;
+        // const contrast = 500;
         const maxSpeed = 80
 
-        const colorValue = map(speed, 0, maxSpeed, contrast, 0); // Adjust max speed to 80
+        const colorValue = map(speed, 0, maxSpeed, speedContrastd, 0); // Adjust max speed to 80
 
         const rgbPalet = 0; // red
-        stroke(color(255 - colorValue, colorValue, rgbPalet)); // RGB color based on speed
+        stroke(color(255 - speed, colorValue, rgbPalet)); // RGB color based on speed
 
         strokeWeight(8);
         line(start.x, start.y, end.x, end.y); // Draw track segment
         //
 
+        const spdLoses = speed - nexSpeed;
 
-        if (speedThreshold > 0 && (speed - nexSpeed > speedThreshold)) {
-            fill('red');
+        if (speedThreshold > 0 && (spdLoses > speedThreshold)) {
             circle(start.x, start.y, 8);
         }
     }
@@ -446,10 +505,6 @@ function draw() {
         const x = lerp(startPos.x, endPos.x, progress);
         const y = lerp(startPos.y, endPos.y, progress);
 
-        // Calculate lap time based on timestamps
-        const timeDifference = (end.timestamp - lapStartTimeStamp) / 1000;  // Convert milliseconds to seconds
-
-
         // Draw the moving point
         fill('purple');
         noStroke();
@@ -461,7 +516,9 @@ function draw() {
 
         textAlign(RIGHT, TOP)
         text(`Lat: ${Number(start.latitude).toFixed(10)}, Lon: ${Number(start.longitude).toFixed(10)}, Speed: ${(start.speed).toFixed(3)} km/h`, width, height - 15);
-        text(`Checkpoint: ${currentIndex + 1}/${trackData.length}`, width - 20, 50);
+
+        textAlign(RIGHT, TOP)
+        text(`Checkpoint: ${currentIndex + 1}/${trackData.length} `, width - 20, 50);
 
         if (!isPaused) {
             progress += progressStep;
@@ -529,4 +586,33 @@ function calculateBounds() {
     bounds.maxLat = max(trackData.map(d => d.latitude));
     bounds.minLon = min(trackData.map(d => d.longitude));
     bounds.maxLon = max(trackData.map(d => d.longitude));
+}
+
+
+function drawTrackOnOpenMap(coordinates) {
+    let mapContainer = document.getElementById('track-map');
+    // Initialize map
+
+    if (!mapContainer._leaflet_id) {
+        trackMap = L.map('track-map').setView([35.052787, 33.375937], 13);
+        // // Add OSM tile layer
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19,
+            attribution: 'Tiles © Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+        }).addTo(trackMap);
+    }
+
+    // Example track coordinates
+    const trackCoordinates = coordinates.map((c) => [c.latitude, c.longitude]);
+
+    // Remove existing track if needed (prevents duplication)
+    if (polyline && trackMap.hasLayer(polyline)) {
+        trackMap.removeLayer(polyline);
+    }
+
+    // Draw the track on the map
+    polyline = L.polyline(trackCoordinates, { color: 'red', weight: 6, noClip: true }).addTo(trackMap);
+
+    // Fit map view to track
+    trackMap.fitBounds(polyline.getBounds());
 }

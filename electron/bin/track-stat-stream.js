@@ -91,6 +91,7 @@ var RaceStatProccessor = /** @class */ (function () {
     // Function to process each incoming GPS coordinate
     // public processGPSCoordinate(gpsPoint, finishLineStart, finishLineEnd, checkpoints, radius, state) {
     RaceStatProccessor.prototype.processGPSCoordinate = function (gpsPoint) {
+        var lapsDetected = false;
         var _this = this;
         var _a, _b, _c, _d;
         // If there is no previous point, this is the first point
@@ -128,6 +129,7 @@ var RaceStatProccessor = /** @class */ (function () {
             // this.raceState.checkpointTimesCurrent = [];
             this.raceState.isBestLapTime = false;
             this.raceState.lapCount += 1;
+            var lapsDetected = true;
             if (!this.lapsCoordinates[this.raceState.lapCount]) {
                 this.lapsCoordinates[this.raceState.lapCount] = [];
                 // console.log(JSON.stringify(this.lapsCoordinates[this.raceState.lapCount - 1] ?? []));
