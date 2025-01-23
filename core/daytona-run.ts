@@ -1,6 +1,8 @@
-import { RaceStatProccessor, IRaceStateCheckPointTime, LapCoordiantesType, IRaceStatState } from "./track-stat-stream";
-// import * as trackCoordinates from '../races/gopro-18.01.2025-daytona/daytona-race1-kart11-mykola.json';
-import * as trackCoordinates from '../races/gopro-18.01.2025-daytona/daytona-race1-kart11-kostya.json';
+import { RaceStatProccessor, LapCoordiantesType, IRaceStatState, IRaceStateCheckPointTimeState } from "./track-stat-stream";
+// import * as trackCoordinates from '../races/gopro-18.01.2025/race1-kart11-kostya-daytona.json';
+import * as trackCoordinates from '../races/gopro-18.01.2025/race1-kart11-mykola-daytona.json';
+
+
 
 
 // import * as trackCoordinates from '../seeds/daytona-race4-kart1.json';
@@ -67,6 +69,7 @@ raceStatProccessor.init({
     checkpoints,
     checkPointTimeMeasure: 'default',
     isDebug: true,
+    speedPaceLosessThreshold: 0
 });
 
 
@@ -90,25 +93,25 @@ async function main() {
         if (!gpsPoint) {
             clearInterval(timer);
 
-            console.log('Total Laps:', raceStatProccessor.raceState.lapCount);
+            console.log('Total Laps:', raceStatProccessor.raceState.lapNumber);
             console.log(`Best lap ${raceStatProccessor.raceState.bestLapTimeNumber}:`, raceStatProccessor.raceState.bestLapTime / 1000);
 
             printLapTableLaps(raceStatProccessor);
             printLapTableVertical(raceStatProccessor);
             printLapTableHorizontal(raceStatProccessor);
 
-            const kml = generateKMLAllOne({
-                laps: raceStatProccessor.lapsCoordinates,
-                driverName,
-                trackName,
-                startTime: startTimeTimestap,
-                endTime: endTimeTimestap,
-                raceState: raceStatProccessor.raceState
-            });
+            // const kml = generateKMLAllOne({
+            //     laps: raceStatProccessor.lapsCoordinates,
+            //     driverName,
+            //     trackName,
+            //     startTime: startTimeTimestap,
+            //     endTime: endTimeTimestap,
+            //     raceState: raceStatProccessor.raceState
+            // });
 
-            // const kml = generateKMLInfoTest(lapsCoords);
+            // // const kml = generateKMLInfoTest(lapsCoords);
 
-            fs.writeFileSync(`./kml/gopro-18.01.2025-daytona-daytona-race1-kart11-mykola.kml`, kml);
+            // fs.writeFileSync(`./kml/gopro-18.01.2025-daytona-daytona-race1-kart11-mykola.kml`, kml);
             return;
         }
 
@@ -157,7 +160,7 @@ function printLapTableHorizontal(raceStatProccessor: RaceStatProccessor) {
     for (const lapKey of Object.keys(raceStatProccessor.raceState.checkpointTimesHistory)) {
         const checkpointTimes = Object.values(raceStatProccessor.raceState.checkpointTimesHistory[lapKey]);
 
-        const cols = checkpointTimes.sort((a, b) => a.checkpointNumber - b.checkpointNumber).reduce((prev, curr: IRaceStateCheckPointTime) => {
+        const cols = checkpointTimes.sort((a, b) => a.checkpointNumber - b.checkpointNumber).reduce((prev, curr: IRaceStateCheckPointTimeState) => {
             prev[`Checkpoint ${curr.checkpointNumber} Time`] = `${curr.isBest ? '*' : ''}${curr.timeMs / 1000} sec.`;
 
             return prev;
@@ -165,10 +168,10 @@ function printLapTableHorizontal(raceStatProccessor: RaceStatProccessor) {
 
         checkpointTimesTable.addRow({
             lapKey,
-            lapTime: lapTimesHistory[+lapKey - 1] ? lapTimesHistory[+lapKey - 1] / 1000 : 0,
+            lapTime: lapTimesHistory[lapKey]?.timeMs / 1000,
             ...cols,
 
-        }, { color: (bestLapTimeNumber === +lapKey) ? 'green' : 'magenta' });
+        }, { color: (lapTimesHistory[lapKey]?.isBest) ? 'green' : 'magenta' });
     }
 
     checkpointTimesTable.printTable();
@@ -178,14 +181,15 @@ function printLapTableLaps(raceStatProccessor: RaceStatProccessor) {
     const lapsTimesTable = new Table();
     const { lapTimesHistory, bestLapTimeNumber } = raceStatProccessor.raceState;
 
-    lapTimesHistory.forEach((lapTime, index) => {
+    Object.values(lapTimesHistory).forEach((lapTimeStats, index) => {
         // console.log(`Lap ${index + 1} Time: ${(lapTime / 1000)} seconds`);
         lapsTimesTable.addRow({
-            lap: index + 1,
-            lapTime: lapTime / 1000,
-            diffbyPrev: (lapTime - lapTimesHistory[index - 1 || 0]) / 1000,
-            diffbyBest: (lapTime - lapTimesHistory[bestLapTimeNumber - 1]) / 1000,
-        }, { color: (bestLapTimeNumber === index + 1) ? 'green' : 'magenta' });
+            lap: lapTimeStats.lapNumber,
+            lapTime: lapTimeStats.timeMs / 1000,
+            diffbyPrev: lapTimeStats.diffByPrev / 1000,
+            diffbyBest: lapTimeStats.diffByBest / 1000,
+            ...lapTimeStats.stats,
+        }, { color: (lapTimeStats.isBest) ? 'green' : 'magenta' });
     });
 
     lapsTimesTable.printTable();
@@ -238,9 +242,9 @@ function generateKMLAllOne(input: { laps: LapCoordiantesType, trackName: string,
             .join('\t\n');
 
         const lapNumber = index + 1;
-        const lapTime = lapTimesHistory[index];
+        const lapTime = lapTimesHistory[lapNumber].timeMs;
         const lapTimeSec = lapTime / 1000;
-        const isBest = lapNumber === bestLapTimeNumber;
+        const isBest = lapTimesHistory[lapNumber].isBest;
 
         // <color>${ isBest ? '#d32f2f' : colors[index] } </color>
         return `

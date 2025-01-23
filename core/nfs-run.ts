@@ -31,7 +31,7 @@ async function main() {
         if (!gpsPoint) {
             clearInterval(timer);
 
-            console.log('Total Laps:', raceStatProccessor.raceState.lapCount);
+            console.log('Total Laps:', raceStatProccessor.raceState.lapNumber);
             console.log('Best lap:', raceStatProccessor.raceState.bestLapTime / 1000);
 
             raceStatProccessor.raceState.lapTimesHistory.forEach((lapTime, index) => {

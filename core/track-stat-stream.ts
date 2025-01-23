@@ -16,15 +16,32 @@ export interface IRaceStateGpsPoint extends IRaceStatCoordinates {
     speed: number;
 }
 
-export interface IRaceStateCheckPointTime {
-    lapNumber: number;
-    checkpointNumber: number;
+
+export interface IRaceStateCheckTime {
     timeMs: number;
     diffByBest: number;
     diffByPrev: number;
+}
+
+export interface IRaceStateLapTimeState extends IRaceStateCheckTime {
+    lapNumber: number;
     timestamp: number;
     speed: number;
     isBest: boolean;
+    stats: IRaceStateStatisitcs;
+}
+
+export interface IRaceStateCheckPointTimeState extends IRaceStateCheckTime, IRaceStateLapTimeState {
+    checkpointNumber: number;
+}
+
+export interface IRaceStateStatisitcs {
+    maxSpeed: number;
+    minSpeed: number;
+    avgSpeed: number;
+    speedP1: number;
+    speedP95: number;
+    paceSpeedLosess: number;
 }
 
 
@@ -34,14 +51,16 @@ export interface IRaceStatState {
     lastLapTime: number;
     currentLapTime: number;
     currentLapNumber: number;
-    checkpointTimesCurrent: Record<string, IRaceStateCheckPointTime>;
-    // checkpointTimesPrevLap: IRaceStateCheckPointTime[];
-    checkpointBestTime: IRaceStateCheckPointTime[];
-    checkpointTimesHistory: Record<string, Record<string, IRaceStateCheckPointTime>> | null;
-    lapCount: number;
-    lapTimesHistory: number[];
+    checkpointTimesCurrent: Record<string, IRaceStateCheckPointTimeState>;
+    // checkpointTimesPrevLap: IRaceStateCheckPointTimeState[];
+    checkpointBestTime: Record<string, IRaceStateCheckPointTimeState>;
+    checkpointTimesHistory: Record<string, Record<string, IRaceStateCheckPointTimeState>> | null;
+    lapNumber: number;
+    checkpointNumber: number;
+    lapTimesHistory: Record<string, IRaceStateLapTimeState>;
     isRaceStart: boolean;
     isBestLapTime: boolean;
+    stats: IRaceStateStatisitcs;
 }
 
 export type CheckPointTimeMeasureType = 'absolute' | 'default';
@@ -52,9 +71,12 @@ export interface IRaceStatInitConfig {
     checkpoints: IRaceStatLine[];
     checkPointTimeMeasure?: CheckPointTimeMeasureType;
     isDebug?: boolean;
+    lapTimeDebounceMs?: number;
+    checkPointTimeDebounceMs?: number;
+    speedPaceLosessThreshold?: number;
 }
 
-export type LapCoordiantesType = Record<string, [number, number, number][]>;
+export type LapCoordiantesType = Record<string, [number, number, number][] | undefined>;
 
 export class RaceStatProccessor {
     private radius: number = 10;
@@ -64,12 +86,22 @@ export class RaceStatProccessor {
 
     private lastLapFinishTime: number;
     private lastCheckPointFinishTime: number;
+
     private isDebug: boolean = false;
+
+    private lapTimeDebounceMs = 5000;
+    private checkPointTimeDebounceMs = 3000;
+    private speedPaceLosessThreshold = 1; //km.h 0.1 - inf
+
 
 
 
     private checkPointTimeMeasure: CheckPointTimeMeasureType;
     public lapsCoordinates: LapCoordiantesType = {};
+    public checkpointsCoordinates: Record<string, LapCoordiantesType> = {};
+    private tmpCheckpointsCoordinates: [number, number, number][] = [];
+
+
 
     public raceState: IRaceStatState;
 
@@ -77,19 +109,28 @@ export class RaceStatProccessor {
         this.raceState = {
             isBestLapTime: false,
             isRaceStart: false,
-            lapCount: 0,
+            lapNumber: 0,
+            checkpointNumber: 0,
             bestLapTime: 0,
             bestLapTimeNumber: 0,
             lastLapTime: 0,
             currentLapNumber: 0,
             currentLapTime: 0,
 
-            lapTimesHistory: [],          // Array to store lap times
+            lapTimesHistory: {},          // Array to store lap times
             checkpointTimesHistory: {},
 
             checkpointTimesCurrent: {},
             // checkpointTimesPrevLap: [],
-            checkpointBestTime: [],
+            checkpointBestTime: {},
+            stats: {
+                speedP1: 0,
+                speedP95: 0,
+                maxSpeed: 0,
+                minSpeed: 0,
+                paceSpeedLosess: 0,
+                avgSpeed: 0,
+            },
         };
 
         this.radius = 1;
@@ -107,6 +148,10 @@ export class RaceStatProccessor {
         this.startLineVector = conf.startLineVector;
         this.checkpointsRules = conf.checkpoints;
         this.isDebug = conf.isDebug;
+        this.checkPointTimeDebounceMs = conf.checkPointTimeDebounceMs ?? this.checkPointTimeDebounceMs;
+        this.lapTimeDebounceMs = conf.lapTimeDebounceMs ?? this.lapTimeDebounceMs;
+        this.speedPaceLosessThreshold = conf.speedPaceLosessThreshold ?? this.speedPaceLosessThreshold;
+
     }
 
     // Function to calculate the "side" of the line for point P relative to line A->B
@@ -147,21 +192,6 @@ export class RaceStatProccessor {
         return geolib.getDistance(projectedPoint, point);
     }
 
-    // Function to detect if a Go-Kart has crossed a given line segment (finish line or checkpoint) within a radius
-    private hasCrossedLineWithRadius2(previous, current, lineStart, lineEnd, radius) {
-        const prevSide = this.sideOfLine(previous, lineStart, lineEnd);
-        const currSide = this.sideOfLine(current, lineStart, lineEnd);
-
-        const prevDist = this.pointToLineDistance(previous, lineStart, lineEnd);
-        const currDist = this.pointToLineDistance(current, lineStart, lineEnd);
-
-        if (prevDist <= radius && currDist <= radius && prevSide * currSide < 0) {
-            return true;
-        }
-
-        return false;
-    }
-
     // Function to calculate whether a segment crosses a line
     private hasCrossedLineWithRadius(
         point1: IRaceStatCoordinates,
@@ -171,16 +201,11 @@ export class RaceStatProccessor {
         radius: number,
     ): boolean {
         // Check if the points are on different sides of the line
-
         const prev = geolib.getDistanceFromLine(point1, lineStart, lineEnd, 0.1);
         const curr = geolib.getDistanceFromLine(point2, lineStart, lineEnd, 0.1);
 
-
         const next = prev < curr;
         const result = next && curr < radius;
-        // if (result) {
-        //     console.log(prev, curr, point2.latitude, point2.longitude);
-        // }
 
         return result;
     }
@@ -197,22 +222,25 @@ export class RaceStatProccessor {
         }
 
         // Check if the Go-Kart crosses the finish line
-        const isHasCrossedLineWithRadius = this.hasCrossedLineWithRadius(this.previousPoint, gpsPoint, this.startLineVector?.start, this.startLineVector?.end, this.radius);
+        const isHasCrossedFinishLine = this.hasCrossedLineWithRadius(this.previousPoint, gpsPoint, this.startLineVector?.start, this.startLineVector?.end, this.radius);
 
-        if (isHasCrossedLineWithRadius) {
+        if (isHasCrossedFinishLine) {
             if (this.isDebug) {
-                console.log('isHasCrossedLineWithRadius', `${gpsPoint.latitude},${gpsPoint.longitude}`);
+                console.log('isHasCrossedFinishLine', `${gpsPoint.latitude},${gpsPoint.longitude}`);
             }
 
+            const { lapNumber, bestLapTimeNumber } = this.raceState;
             const lapTime = gpsPoint.timestamp - (this.lastLapFinishTime ?? 0);
 
-            if (lapTime < 5000) {
+            const nextLapNumber = lapNumber + 1;
+
+            if (lapTime < this.lapTimeDebounceMs) {
                 return;
             }
 
             if (this.raceState.isRaceStart == false) {
                 // 5 sec jitter
-                if (lapTime < 1000) {
+                if (lapTime < this.lapTimeDebounceMs) {
                     return;
                 }
 
@@ -224,100 +252,203 @@ export class RaceStatProccessor {
                 }
 
                 this.raceState.isRaceStart = true;
+                this.raceState.lapNumber = 1;
+                this.raceState.checkpointNumber = 1;
+
                 this.previousPoint = gpsPoint;
+
+                this.lapsCoordinates[this.raceState.lapNumber] = [];
 
                 return;
             }
 
-            //?     
-            // this.raceState.checkpointTimesPrevLap = [...this.raceState.checkpointTimesCurrent];
-            // this.raceState.checkpointTimesCurrent = [];
-
             this.raceState.isBestLapTime = false;
-            this.raceState.lapCount += 1;
 
-            if (!this.lapsCoordinates[this.raceState.lapCount]) {
-                this.lapsCoordinates[this.raceState.lapCount] = [] as any;
-                // console.log(JSON.stringify(this.lapsCoordinates[this.raceState.lapCount - 1] ?? []));
+            if (!this.lapsCoordinates[nextLapNumber]) {
+                this.lapsCoordinates[nextLapNumber] = [];
             }
 
             if (this.isDebug) {
                 console.log('isHasCrossedLineWithRadius after start', this.lastLapFinishTime, gpsPoint.timestamp);
             }
 
-            this.raceState.lapTimesHistory.push(lapTime); // Store the lap time
-            this.raceState.bestLapTime = Math.min.apply(null, this.raceState.lapTimesHistory);
+            this.lastLapFinishTime = gpsPoint.timestamp; // Reset for next lap
+            const prevlapTimesHistoryTimeMs = this.raceState.lapTimesHistory[lapNumber - 1]?.timeMs ?? 0;
+            const prevlapTimesHistoryBestTimeMs = this.raceState.lapTimesHistory[bestLapTimeNumber]?.timeMs ?? 0;
 
-            if (this.raceState.bestLapTime === lapTime) {
-                this.raceState.bestLapTimeNumber = this.raceState.lapCount;
+            if ((lapTime <= prevlapTimesHistoryBestTimeMs) || (prevlapTimesHistoryBestTimeMs === 0)) {
+                this.raceState.bestLapTimeNumber = this.raceState.lapNumber;
                 this.raceState.isBestLapTime = true;
             }
 
+            const diffByPrev = prevlapTimesHistoryTimeMs ? (lapTime - prevlapTimesHistoryTimeMs) : 0;
+            const diffByBest = prevlapTimesHistoryTimeMs ? (lapTime - prevlapTimesHistoryBestTimeMs) : 0;
+
+            // const speedArray = this.lapsCoordinates[lapNumber] ? this.lapsCoordinates[lapNumber].map((c) => {
+            //     const [, , speed] = c;
+
+            //     return speed;
+            // }) : [];
+
+            const speedArray = this.coordsArrayToSpeedArray(this.lapsCoordinates[lapNumber]);
+
+            const lapStats = this.calculateSpeedStatistics(speedArray);
+
+            this.raceState.lapTimesHistory[String(lapNumber)] = {
+                lapNumber,
+                timeMs: lapTime,
+                timestamp: gpsPoint.timestamp,
+                diffByBest,
+                diffByPrev,
+                speed: gpsPoint.speed,
+                isBest: this.raceState.isBestLapTime,
+                stats: lapStats,
+            }; // Store the lap time
+
             this.raceState.lastLapTime = lapTime;
-            this.lastLapFinishTime = gpsPoint.timestamp; // Reset for next lap
+            this.raceState.lapNumber += 1;
 
             if (this.isDebug) {
-                console.log(`Lap ${this.raceState.lapCount} completed! Time: ${lapTime / 1000} seconds, coords: ${gpsPoint.latitude},${gpsPoint.longitude}`);
+                console.log(`Lap ${this.raceState.lapNumber} completed! Time: ${lapTime / 1000} seconds, coords: ${gpsPoint.latitude},${gpsPoint.longitude}`);
             }
         } // isHasCrossedLineWithRadius
 
         // Check if the Go-Kart crosses any checkpoint
         if (this.raceState.isRaceStart == true) {
-            // todo: refactor to for in
-            this.checkpointsRules && this.checkpointsRules.forEach((checkpoint, index) => {
-                const hasCrossedLineWithRadius = this.hasCrossedLineWithRadius(this.previousPoint, gpsPoint, checkpoint.start, checkpoint.end, this.radius)
+            if (this.checkpointsRules) {
+                for (const [index, checkpoint] of this.checkpointsRules.entries()) {
+                    const hasCrossedLineWithRadius = this.hasCrossedLineWithRadius(
+                        this.previousPoint,
+                        gpsPoint,
+                        checkpoint.start,
+                        checkpoint.end,
+                        this.radius
+                    );
 
-                if (hasCrossedLineWithRadius) {
-                    const checkpointTime = this.checkPointTimeMeasure != 'absolute' ? gpsPoint.timestamp - this.lastLapFinishTime : gpsPoint.timestamp - this.lastCheckPointFinishTime;
+                    if (hasCrossedLineWithRadius) {
+                        const absoluteTime = gpsPoint.timestamp - this.lastCheckPointFinishTime;
+                        const fromFinishLine = gpsPoint.timestamp - this.lastLapFinishTime;
+                        const checkpointTime = this.checkPointTimeMeasure !== 'absolute' ? fromFinishLine : absoluteTime;
 
-                    if (checkpointTime < 3000) {
-                        return;
-                    }
+                        if (checkpointTime < this.checkPointTimeDebounceMs) {
+                            continue;
+                        }
 
-                    const lapKey = this.raceState.lapCount + 1;
-                    const lapKeyPrev = this.raceState.lapCount > 1 ? this.raceState.lapCount - 1 : 0;
+                        const lapKey = this.raceState.lapNumber;
+                        const lapKeyPrev = this.raceState.lapNumber > 0 ? this.raceState.lapNumber - 1 : 1;
+                        const checkpointKey = index + 1;
 
-                    this.lastCheckPointFinishTime = gpsPoint.timestamp;
-                    // const prevTime = this.raceState.checkpointTimesPrevLap[index]?.time ?? 0;
-                    const prevTime = this.raceState.checkpointTimesHistory?.[lapKeyPrev]?.[index]?.timeMs ?? 0;
-                    const bestTime = this.raceState.checkpointBestTime[index]?.timeMs ?? 0;
-                    const diffByBest: number = bestTime ? checkpointTime - bestTime : 0;
 
-                    const isBest: boolean = diffByBest < 0 || !this.raceState.checkpointBestTime[index];
+                        this.raceState.checkpointNumber = checkpointKey;
+                        this.lastCheckPointFinishTime = gpsPoint.timestamp;
 
-                    const checkpointValues: IRaceStateCheckPointTime = {
-                        lapNumber: this.raceState.lapCount + 1,
-                        checkpointNumber: index + 1,
-                        timeMs: checkpointTime,
-                        diffByBest,
-                        diffByPrev: prevTime ? checkpointTime - prevTime : 0,
-                        timestamp: gpsPoint.timestamp,
-                        speed: gpsPoint.speed,
-                        isBest,
-                    };
+                        const prevTime = this.raceState.checkpointTimesHistory?.[lapKeyPrev]?.[index]?.timeMs ?? 0;
+                        const bestTime = this.raceState.checkpointBestTime[checkpointKey]?.timeMs ?? 0;
+                        const diffByBest = bestTime ? checkpointTime - bestTime : 0;
 
-                    if (!this.raceState.checkpointTimesHistory[lapKey]) {
-                        this.raceState.checkpointTimesHistory[lapKey] = {};
-                    }
+                        const isBest = diffByBest < 0 || !this.raceState.checkpointBestTime[index];
 
-                    this.raceState.checkpointTimesHistory[lapKey][index] = checkpointValues;
-                    this.raceState.checkpointTimesCurrent[index] = checkpointValues;
+                        if (!this.checkpointsCoordinates[this.raceState.lapNumber]) {
+                            this.checkpointsCoordinates[this.raceState.lapNumber] = {};
+                        }
 
-                    if (isBest) {
-                        this.raceState.checkpointBestTime[index] = (checkpointValues);
-                    }
+                        this.checkpointsCoordinates[this.raceState.lapNumber][this.raceState.checkpointNumber] = [...this.tmpCheckpointsCoordinates];
 
-                    if (this.isDebug) {
-                        console.log(`\tCheckpoint ${index + 1} crossed in Lap ${this.raceState.lapCount + 1}! Time: ${checkpointTime / 1000} seconds, coords: ${gpsPoint.latitude},${gpsPoint.longitude}`);
+                        const speedArray = this.coordsArrayToSpeedArray(this.checkpointsCoordinates[this.raceState.lapNumber][this.raceState.checkpointNumber]);
+                        const stats = this.calculateSpeedStatistics(speedArray);
+
+                        const checkpointValues = {
+                            lapNumber: this.raceState.lapNumber,
+                            checkpointNumber: index + 1,
+                            timeMs: checkpointTime,
+                            diffByBest,
+                            diffByPrev: prevTime ? checkpointTime - prevTime : 0,
+                            timestamp: gpsPoint.timestamp,
+                            speed: gpsPoint.speed,
+                            isBest,
+                            stats
+                        };
+
+                        if (!this.raceState.checkpointTimesHistory[lapKey]) {
+                            this.raceState.checkpointTimesHistory[lapKey] = {};
+                        }
+
+                        this.raceState.checkpointTimesHistory[lapKey][checkpointKey] = checkpointValues;
+                        this.raceState.checkpointTimesCurrent[checkpointKey] = checkpointValues;
+
+                        if (isBest) {
+                            this.raceState.checkpointBestTime[checkpointKey] = checkpointValues;
+                        }
+
+                        if (this.isDebug) {
+                            console.log(`\tCheckpoint ${checkpointKey} crossed in Lap ${this.raceState.lapNumber}! Time: ${checkpointTime / 1000} seconds, coords: ${gpsPoint.latitude},${gpsPoint.longitude}`);
+                        }
                     }
                 }
-            });
+            }
+
         }
 
-        this.lapsCoordinates[this.raceState.lapCount]?.push([gpsPoint.latitude, gpsPoint.longitude, gpsPoint.speed]);
+        if (this.raceState.lapNumber) {
+            this.lapsCoordinates[String(this.raceState.lapNumber)]?.push([gpsPoint.latitude, gpsPoint.longitude, gpsPoint.speed]);
+            this.tmpCheckpointsCoordinates?.push([gpsPoint.latitude, gpsPoint.longitude, gpsPoint.speed]);
+        }
 
         // Update the previous point
         this.previousPoint = gpsPoint;
     }
 
+    private calculateSpeedStatistics(speeds: number[]): IRaceStateStatisitcs {
+        if (!speeds.length) {
+            speeds = [0];
+        }
+
+        const paceSpeedLosess = speeds.reduce((prev, curr, index, array) => {
+            const prevSpeed = array[index - 1];
+
+            if (prevSpeed && curr) {
+                const diff = curr - prevSpeed;
+
+                if (diff < this.speedPaceLosessThreshold) {
+                    return diff + prev;
+                }
+
+                return prev;
+            }
+
+            return prev;
+        }, 0);
+        // Sort speeds to calculate percentiles
+        speeds.sort((a, b) => a - b);
+
+        const maxSpeed = Math.max(...speeds);
+        const minSpeed = Math.min(...speeds);
+        const avgSpeed = speeds.reduce((sum, speed) => sum + speed, 0) / speeds.length;
+
+
+        const speedP1 = this.getPercentile(1, speeds);
+        const speedP95 = this.getPercentile(95, speeds);
+
+        return {
+            maxSpeed: Number(maxSpeed.toFixed(3)),
+            minSpeed: Number(minSpeed.toFixed(3)),
+            avgSpeed: Number(avgSpeed.toFixed(3)),
+            speedP1: Number(speedP1.toFixed(3)),
+            speedP95: Number(speedP95.toFixed(3)),
+            paceSpeedLosess: Number(paceSpeedLosess.toFixed(3)),
+        };
+    }
+
+    private getPercentile = (percentile: number, speeds: number[]) => {
+        const index = Math.ceil((percentile / 100) * speeds.length) - 1;
+        return speeds[Math.max(0, Math.min(index, speeds.length - 1))];
+    };
+
+    private coordsArrayToSpeedArray(lapsCoordinates): number[] {
+        return lapsCoordinates ? lapsCoordinates.map((c) => {
+            const [, , speed] = c;
+
+            return speed;
+        }) : [];
+    }
 }
