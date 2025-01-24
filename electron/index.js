@@ -145,6 +145,7 @@ document.getElementById('executeBtn').addEventListener('click', async () => {
         const input = {
             filesInfo,
             radius: document.getElementById("radius").value,
+            speedThreshold,
             correction: {
                 correctionLat: document.getElementById("correctionLat").value,
                 correctionLon: document.getElementById("correctionLon").value,
@@ -155,10 +156,6 @@ document.getElementById('executeBtn').addEventListener('click', async () => {
         document.getElementById('status').innerText = `start loading`;
 
         const {
-            lapTimesHistory,
-            bestLapTimeNumber,
-            lapCount,
-            checkpointTimesHistory,
             count,
         } = await window.electronAPI.handleButtonExecute(input);
 
@@ -166,119 +163,139 @@ document.getElementById('executeBtn').addEventListener('click', async () => {
 
         renderLapTableWithCheckPoints();
         renderLapTableShort();
-        // populateLapTable(checkpointTimesHistory, bestLapTimeNumber);
+
+        updateProgress();
 
     } catch (error) {
         await window.electronAPI.frontDebug(error);
     }
 });
 
-function populateLapTable(checkpointTimesHistory, bestLapTimeNumber) {
-    const tableBody = document.querySelector('#lapStatsTable tbody');
-
-    tableBody.innerHTML = '';
-
-    for (const lapKey of Object.keys(checkpointTimesHistory)) {
-        const checkpointTimes = Object.values(checkpointTimesHistory[lapKey]);
-        const totalLaps = Object.keys(checkpointTimesHistory).length;
-        const lapNumber = parseInt(lapKey, 10);
-        const rowColor = generateColor(lapNumber + 1, totalLaps); // Generate color for the lap
-
-        checkpointTimes.forEach((checkpoint) => {
-            const row = document.createElement('tr');
-            row.style.backgroundColor = rowColor; // Apply the generated colo
-            row.innerHTML = `
-                        <td>${checkpoint.lapNumber}</td>
-                        <td>${checkpoint.checkpointNumber}</td>
-                        <td>${formatTimeMs(checkpoint.timeMs)}</td>
-                        <td>${formatTimeMs(checkpoint.diffByBest)}</td>
-                        <td>${formatTimeMs(checkpoint.diffByPrev)}</td>
-                        <td>${checkpoint.speed}</td>
-                        <td class="${checkpoint.isBest ? 'text-success bg-gradient-success' : ''}">${checkpoint.isBest ? 'Best' : ''}</td>
-                        <td class="">${bestLapTimeNumber === checkpoint.lapNumber ? 'Best' : ''}</td>
-                    `;
-            tableBody.appendChild(row);
-        });
-    }
-}
-
 
 async function renderLapTableShort() {
-    const raceStat = await electronAPI.apiGetRaceState();
+    try {
+        const raceStat = await electronAPI.apiGetRaceState();
 
-    const tbody = document.querySelector('#lapStatsTableShort tbody');
+        const tbody = document.querySelector('#lapStatsTableShort tbody');
 
-    tbody.innerHTML = '';
-    //style="background-color: #90EE90;"
-    const { lapTimesHistory, bestLapTimeNumber } = raceStat;
-    lapTimesHistory.forEach((lapTime, index, arr) => {
-        const tr = document.createElement('tr');
+        tbody.innerHTML = '';
 
-        if (index == bestLapTimeNumber - 1) {
-            tr.classList.add('table-success');
-        }
-
-        const prevIndex = index !== 0 ? index - 1 : 0;
-        // document.getElementById('lapTimesHistory').innerText = `lapTimesHistory: ${prevIndex}`;
+        // Create a document fragment for optimized DOM updates
+        const fragment = document.createDocumentFragment();
 
 
-        tr.innerHTML = `
-                    <td>${index + 1}</td>
-                    <td>${formatLapTimeMs(lapTime)}</td>
-                    <td>${formatLapTimeCutMs((lapTime - arr[prevIndex] ?? 1))}</td>
-                    <td>${formatLapTimeCutMs((lapTime - arr[bestLapTimeNumber - 1]))}</td>
-                    `;
+        //style="background-color: #90EE90;"
+        const { lapTimesHistory, bestLapTimeNumber, } = raceStat;
+        Object.values(lapTimesHistory).forEach((lapTimeStats, index) => {
+            const { lapNumber, timeMs, diffByPrev, diffByBest, stats } = lapTimeStats;
+            const { avgSpeed, maxSpeed, minSpeed, paceSpeedLosess, speedP1, speedP95 } = stats;
 
-        tbody.appendChild(tr);
-    });
+            const tr = document.createElement('tr');
+
+            // Highlight the best lap time row
+            if (index === bestLapTimeNumber - 1) {
+                tr.classList.add('table-success');
+            }
+
+            // Helper function to create table cell
+            const createCell = (value) => {
+                const td = document.createElement('td');
+                td.textContent = value;
+                return td;
+            };
+
+            // Create and append table cells
+            tr.appendChild(createCell(lapNumber));
+            tr.appendChild(createCell(formatLapTimeMs(timeMs)));
+            tr.appendChild(createCell(formatLapTimeCutMs(diffByPrev)));
+            tr.appendChild(createCell(formatLapTimeCutMs(diffByBest)));
+            tr.appendChild(createCell(formatSpeed(avgSpeed)));
+            tr.appendChild(createCell(formatSpeed(maxSpeed)));
+            tr.appendChild(createCell(formatSpeed(minSpeed)));
+            tr.appendChild(createCell(paceSpeedLosess));
+            tr.appendChild(createCell(formatSpeed(speedP1)));
+            tr.appendChild(createCell(formatSpeed(speedP95)));
+
+            // Append row to document fragment
+            fragment.appendChild(tr);
+        });
+
+        // Append all rows at once to tbody for better performance
+        tbody.appendChild(fragment);
+        // Append all rows to tbody at once
+        tbody.appendChild(fragment);
+    } catch (error) {
+        console.error(error);
+    }
 }
 
 async function renderLapTableWithCheckPoints(page) {
     try {
         progress = 2;
+
         const tableBody = document.querySelector('#lapStatsTable tbody');
         tableBody.innerHTML = "";
 
-        const { checkpointTimesHistory, bestLapTimeNumber, lapsCoordinates } = await electronAPI.apiGetRaceState();
+        const raceState = await electronAPI.apiGetRaceState();
 
+        const { checkpointTimesHistory, bestLapTimeNumber, lapsCoordinates } = raceState;
         const lapKey = currentPage;
 
         const checkpointTimes = Object.values(checkpointTimesHistory[lapKey]);
         const totalLaps = Object.keys(checkpointTimesHistory).length;
-        const lapNumber = parseInt(lapKey, 10);
-        const rowColor = generateColor(lapNumber + 1, totalLaps); // Generate color for the lap
+        // Create a document fragment for optimized DOM updates
+        const fragment = document.createDocumentFragment();
 
         checkpointTimes.forEach((checkpoint) => {
+            const { lapNumber, checkpointNumber, timeMs, diffByBest, diffByPrev, speed, isBest, stats } = checkpoint;
+            const { avgSpeed, maxSpeed, minSpeed, paceSpeedLosess, speedP1, speedP95 } = stats;
+
             const row = document.createElement('tr');
-            // row.style.backgroundColor = rowColor; // Apply the generated colo
-            row.innerHTML = `
-                        <td>${checkpoint.lapNumber}</td>
-                        <td>${checkpoint.checkpointNumber}</td>
-                        <td>${formatLapTimeMs(checkpoint.timeMs)}</td>
-                        <td>${formatLapTimeCutMs(checkpoint.diffByBest)}</td>
-                        <td>${formatLapTimeCutMs(checkpoint.diffByPrev)}</td>
-                        <td>${checkpoint.speed}</td>
-                        <td class="${checkpoint.isBest ? 'text-success' : ''}">${checkpoint.isBest ? 'Best' : ''}</td>
-                        <td class="">${bestLapTimeNumber === checkpoint.lapNumber ? 'Best' : ''}</td>
-                    `;
-            tableBody.appendChild(row);
+
+            // Apply conditional background color styling (if needed)
+            if (isBest) {
+                row.classList.add('table-success');  // Add Bootstrap success class if it's the best
+            }
+
+            // Helper function to create table cell with optional class
+            const createCell = (value, className = '') => {
+                const td = document.createElement('td');
+
+                td.textContent = value;
+
+                if (className) {
+                    td.classList.add(className);
+                }
+
+                return td;
+            };
+
+            // Append table cells to row
+            row.appendChild(createCell(lapNumber));
+            row.appendChild(createCell(checkpointNumber));
+            row.appendChild(createCell(formatLapTimeMs(timeMs)));
+            row.appendChild(createCell(formatLapTimeCutMs(diffByBest)));
+            row.appendChild(createCell(formatLapTimeCutMs(diffByPrev)));
+            row.appendChild(createCell(formatSpeed(speed)));
+            row.appendChild(createCell(formatSpeed(avgSpeed)));
+            row.appendChild(createCell(formatSpeed(maxSpeed)));
+            row.appendChild(createCell(formatSpeed(minSpeed)));
+            row.appendChild(createCell((paceSpeedLosess)));
+            row.appendChild(createCell(formatSpeed(speedP1)));
+            row.appendChild(createCell(formatSpeed(speedP95)));
+            row.appendChild(createCell(isBest ? 'Best' : '', isBest ? 'text-success' : ''));
+            row.appendChild(createCell(bestLapTimeNumber === lapNumber ? 'Best' : ''));
+
+            // Append row to the document fragment
+            fragment.appendChild(row);
         });
 
+        // Append all rows at once to the table body for better performance
+        tableBody.appendChild(fragment);
+
+        renderTrackCharts(lapsCoordinates[lapKey]);
 
         displayPagination(totalLaps, bestLapTimeNumber);
-
-        trackData = lapsCoordinates[lapKey].map(e => {
-            return {
-                latitude: e[0],
-                longitude: e[1],
-                speed: e[2]
-            }
-        });
-
-        drawTrackOnOpenMap(trackData);
-
-        updateProgress();
-        // .reverse();
     } catch (error) {
         window.electronAPI.frontDebug(error);
     }
@@ -379,6 +396,10 @@ function formatLapTimeCutMs(milliseconds) {
     const formattedTime = `${String(totalSeconds).padStart(2, '0')}.${String(remainingMs).padStart(3, '0')}`;
 
     return isNegative ? `-${formattedTime}` : `+${formattedTime}`; // Prefix with "-" if negative
+}
+
+function formatSpeed(speed) {
+    return speed ? `${speed.toFixed(2)}` : '-';
 }
 
 function readRowsFilePath() {
@@ -615,4 +636,19 @@ function drawTrackOnOpenMap(coordinates) {
 
     // Fit map view to track
     trackMap.fitBounds(polyline.getBounds());
+}
+
+
+function renderTrackCharts(lapsCoordinates) {
+    trackData = lapsCoordinates.map(e => {
+        const [latitude, longitude, speed] = e;
+
+        return {
+            latitude,
+            longitude,
+            speed,
+        }
+    });
+
+    drawTrackOnOpenMap(trackData);
 }

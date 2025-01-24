@@ -91,7 +91,7 @@ ipcMain.handle('dialog:openMultipleFiles', async (e, type) => {
 ipcMain.handle('button:execute:clicked', async (event, input) => {
     console.log('button:execute:clicked', input);
 
-    const { filesInfo, radius, correction } = input;
+    const { filesInfo, radius, correction, speedThreshold } = input;
 
     const { type, files } = filesInfo;
     const { correctionLon, correctionLat, isEnabled } = correction;
@@ -110,6 +110,7 @@ ipcMain.handle('button:execute:clicked', async (event, input) => {
     const stat = await executeRaceStatistics({
         trackCoordinates: [...GloabalTrackCoordinates],
         radius,
+        speedThreshold,
         correction: {
             isEnabled,
             correctionLon,
@@ -197,7 +198,7 @@ ipcMain.handle('front:debug', (event, logObject) => {
 
 
 async function executeRaceStatistics(input) {
-    const { trackCoordinates, radiusInput } = input;
+    const { trackCoordinates, radiusInput, speedThreshold } = input;
     const { correctionLon, correctionLat, isEnabled } = input.correction;
     // const raceStatProccessor = new RaceStatProccessor();
 
@@ -209,6 +210,7 @@ async function executeRaceStatistics(input) {
         checkpoints,
         checkPointTimeMeasure: 'default',
         isDebug: false,
+        speedPaceLosessThreshold: speedThreshold,
     });
 
     for (const gpsPoint of trackCoordinates) {
@@ -294,8 +296,6 @@ async function loadLrvFilesToTrackCoordinates(fileArray, correctionLat, correcti
 
     return trackCoordinates;
 };
-
-
 
 function convertSpeed(speed) {
     return Number(speed * 3600 / 1000).toFixed(3)

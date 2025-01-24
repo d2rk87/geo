@@ -353,6 +353,7 @@ export class RaceStatProccessor {
                         }
 
                         this.checkpointsCoordinates[this.raceState.lapNumber][this.raceState.checkpointNumber] = [...this.tmpCheckpointsCoordinates];
+                        this.tmpCheckpointsCoordinates = [];
 
                         const speedArray = this.coordsArrayToSpeedArray(this.checkpointsCoordinates[this.raceState.lapNumber][this.raceState.checkpointNumber]);
                         const stats = this.calculateSpeedStatistics(speedArray);
@@ -403,6 +404,8 @@ export class RaceStatProccessor {
             speeds = [0];
         }
 
+        const sumSpeeds = speeds.reduce((prev, cur) => prev + cur, 0);
+
         const paceSpeedLosess = speeds.reduce((prev, curr, index, array) => {
             const prevSpeed = array[index - 1];
 
@@ -435,7 +438,7 @@ export class RaceStatProccessor {
             avgSpeed: Number(avgSpeed.toFixed(3)),
             speedP1: Number(speedP1.toFixed(3)),
             speedP95: Number(speedP95.toFixed(3)),
-            paceSpeedLosess: Number(paceSpeedLosess.toFixed(3)),
+            paceSpeedLosess: Number(((paceSpeedLosess / sumSpeeds) * 100).toFixed(3)),
         };
     }
 
