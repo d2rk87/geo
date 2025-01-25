@@ -12,6 +12,7 @@ let canvasHeight = 700;
 let canvasWidth = 700;
 let progressStep = 0.9;
 let speedThreshold = 1;
+let bearingThreshold = 5;
 let speedLooses = 0;
 let speedContrastd = 500;
 
@@ -426,15 +427,20 @@ function setup() {
     canvas.parent('trackCanvas'); // Attach the canvas to the DIV
 
     document.getElementById('progressLineRange').addEventListener('input', function () {
-        currentIndex = Number(this.value ?? 0); // Update displayed value
+        currentIndex = Number(this.value ?? currentIndex); // Update displayed value
     });
 
     document.getElementById('progressStepRange').addEventListener('input', function () {
-        progressStep = Number(this.value ?? 0); // Update displayed value
+        progressStep = Number(this.value ?? progressStep); // Update displayed value
     });
 
     document.getElementById('speedThresholdRange').addEventListener('input', function () {
-        speedThreshold = Number(this.value ?? 0); // Update displayed value
+        speedThreshold = Number(this.value ?? speedThreshold); // Update displayed value
+    });
+
+    //bearingThresholdRange
+    document.getElementById('bearingThresholdRange').addEventListener('input', function () {
+        bearingThreshold = Number(this.value ?? bearingThreshold); // Update displayed value
     });
 
     document.getElementById('speedContrastdRange').addEventListener('input', function () {
@@ -471,10 +477,6 @@ function draw() {
     }
     document.getElementById('progressLineRange').max = trackData?.length;
 
-    // if (google) {
-    //     image(mapImg, -9, -45, width, height);
-    // }
-
     background('#050505af');
 
     calculateBounds();
@@ -485,12 +487,11 @@ function draw() {
         const end = mapToCanvas(trackData[i + 1]);
         const speed = trackData[i].speed;
         const nexSpeed = trackData[i + 1]?.speed ?? 0;
+        const bearingChange = calculateBearingDifference(trackData[i], trackData[i + 1]);
 
         if (!lapStartTimeStamp) {
             lapStartTimeStamp = start.timestamp;
         }
-
-        // const contrast = 500;
         const maxSpeed = 80
 
         const colorValue = map(speed, 0, maxSpeed, speedContrastd, 0); // Adjust max speed to 80
@@ -498,22 +499,22 @@ function draw() {
         const rgbPalet = 0; // red
         stroke(color(255 - speed, colorValue, rgbPalet)); // RGB color based on speed
 
-        strokeWeight(8);
+        strokeWeight(5);
         line(start.x, start.y, end.x, end.y); // Draw track segment
         //
 
         const spdLoses = speed - nexSpeed;
 
-        if (speedThreshold > 0 && (spdLoses > speedThreshold)) {
+        if (speedThreshold >= 0 && (spdLoses > speedThreshold)) {
+            circle(start.x, start.y, 6);
+        }
+
+        if (bearingChange >= bearingThreshold) {
+            stroke(bearingChange >= bearingThreshold ? color(255, 0, 0) : color(0, 255, 0));
             circle(start.x, start.y, 8);
         }
-    }
 
-    // Draw last checkpoint
-    // fill('red');
-    // const lastPoint = mapToCanvas(trackData[trackData.length - 1]);
-    // circle(lastPoint.x, lastPoint.y, 10);
-    // rect(lastPoint.x, lastPoint.y, lastPoint.x - 100, lastPoint.y);
+    }
 
     // Interpolate moving point
     if (currentIndex < trackData.length - 1) {
@@ -640,15 +641,29 @@ function drawTrackOnOpenMap(coordinates) {
 
 
 function renderTrackCharts(lapsCoordinates) {
-    trackData = lapsCoordinates.map(e => {
-        const [latitude, longitude, speed] = e;
+    trackData = convertTupleToObject(lapsCoordinates);
+
+    drawTrackOnOpenMap(trackData);
+}
+
+
+function convertTupleToObject(lapsCoordinates) {
+    return trackData = lapsCoordinates.map(e => {
+        const [latitude, longitude, speed, bearing, timestamp] = e;
 
         return {
             latitude,
             longitude,
             speed,
+            bearing,
+            timestamp,
         }
     });
+}
 
-    drawTrackOnOpenMap(trackData);
+// Calculate bearing difference between two points
+function calculateBearingDifference(point1, point2) {
+    const bearing1 = point1.bearing ?? 0;
+    const bearing2 = point2.bearing ?? 0;
+    return Math.abs(bearing2 - bearing1);
 }

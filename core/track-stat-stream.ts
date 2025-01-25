@@ -76,7 +76,17 @@ export interface IRaceStatInitConfig {
     speedPaceLosessThreshold?: number;
 }
 
-export type LapCoordiantesType = Record<string, [number, number, number][] | undefined>;
+// export type LapCooedinatesPointTuple = [number, number, number];
+export type LapCoordinatesPointTuple = [
+    longitude: number,         // Longitude (degrees)
+    latitude: number,         // Latitude (degrees)
+    speed: number,       // Speed (km/h)
+    bearing: number,     // Bearing (degrees, 0-360)
+    timestamp: number    // Timestamp (milliseconds since epoch)
+];
+
+
+export type LapCoordiantesType = Record<string, LapCoordinatesPointTuple[] | undefined>;
 
 export class RaceStatProccessor {
     private radius: number = 10;
@@ -99,7 +109,7 @@ export class RaceStatProccessor {
     private checkPointTimeMeasure: CheckPointTimeMeasureType;
     public lapsCoordinates: LapCoordiantesType = {};
     public checkpointsCoordinates: Record<string, LapCoordiantesType> = {};
-    private tmpCheckpointsCoordinates: [number, number, number][] = [];
+    private tmpCheckpointsCoordinates: LapCoordinatesPointTuple[] = [];
 
 
 
@@ -391,8 +401,12 @@ export class RaceStatProccessor {
         }
 
         if (this.raceState.lapNumber) {
-            this.lapsCoordinates[String(this.raceState.lapNumber)]?.push([gpsPoint.latitude, gpsPoint.longitude, gpsPoint.speed]);
-            this.tmpCheckpointsCoordinates?.push([gpsPoint.latitude, gpsPoint.longitude, gpsPoint.speed]);
+            const bearing = geolib.getGreatCircleBearing(this.previousPoint, gpsPoint);
+
+            const pointTuple: LapCoordinatesPointTuple = [gpsPoint.latitude, gpsPoint.longitude, gpsPoint.speed, bearing, gpsPoint.timestamp];
+
+            this.lapsCoordinates[String(this.raceState.lapNumber)]?.push(pointTuple);
+            this.tmpCheckpointsCoordinates?.push(pointTuple);
         }
 
         // Update the previous point
@@ -453,5 +467,41 @@ export class RaceStatProccessor {
 
             return speed;
         }) : [];
+    }
+
+    public convertTupleTypeCoordinatesToObject(trackData: LapCoordinatesPointTuple[]): IRaceStateGpsPoint[] {
+        return trackData.map((cord) => {
+            const [latitude, longitude, speed] = cord;
+            return { latitude, longitude, speed, timestamp: 0 }
+        });
+    }
+
+    public detectCorners(trackData: IRaceStateGpsPoint[], threshold = 30) {
+        let corners = [];
+
+        for (let i = 1; i < trackData.length - 1; i++) {
+            const prev = trackData[i - 1];
+            const curr = trackData[i];
+            const next = trackData[i + 1];
+
+            // Get previous and next bearings using geolib
+            const prevBearing = geolib.getGreatCircleBearing(prev, curr);
+            const nextBearing = geolib.getGreatCircleBearing(curr, next);
+
+            // Calculate the change in bearing
+            const bearingChange = Math.abs(nextBearing - prevBearing);
+
+            if (bearingChange > threshold) {
+                corners.push({
+                    latitude: curr.latitude,
+                    longitude: curr.longitude,
+                    bearingChange: bearingChange.toFixed(2),
+                    speed: curr.speed,
+                    type: bearingChange > 90 ? 'sharp' : 'gentle'  // Classify turn type
+                });
+            }
+        }
+
+        return corners;
     }
 }

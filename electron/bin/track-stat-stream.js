@@ -1,18 +1,18 @@
 "use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function (o, m, k, k2) {
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     var desc = Object.getOwnPropertyDescriptor(m, k);
     if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-        desc = { enumerable: true, get: function () { return m[k]; } };
+      desc = { enumerable: true, get: function() { return m[k]; } };
     }
     Object.defineProperty(o, k2, desc);
-}) : (function (o, m, k, k2) {
+}) : (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     o[k2] = m[k];
 }));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function (o, v) {
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
     Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function (o, v) {
+}) : function(o, v) {
     o["default"] = v;
 });
 var __importStar = (this && this.__importStar) || function (mod) {
@@ -249,8 +249,10 @@ class RaceStatProccessor {
             }
         }
         if (this.raceState.lapNumber) {
-            this.lapsCoordinates[String(this.raceState.lapNumber)]?.push([gpsPoint.latitude, gpsPoint.longitude, gpsPoint.speed]);
-            this.tmpCheckpointsCoordinates?.push([gpsPoint.latitude, gpsPoint.longitude, gpsPoint.speed]);
+            const bearing = geolib.getGreatCircleBearing(this.previousPoint, gpsPoint);
+            const pointTuple = [gpsPoint.latitude, gpsPoint.longitude, gpsPoint.speed, bearing, gpsPoint.timestamp];
+            this.lapsCoordinates[String(this.raceState.lapNumber)]?.push(pointTuple);
+            this.tmpCheckpointsCoordinates?.push(pointTuple);
         }
         // Update the previous point
         this.previousPoint = gpsPoint;
@@ -292,6 +294,35 @@ class RaceStatProccessor {
             const [, , speed] = c;
             return speed;
         }) : [];
+    }
+    convertTupleTypeCoordinatesToObject(trackData) {
+        return trackData.map((cord) => {
+            const [latitude, longitude, speed] = cord;
+            return { latitude, longitude, speed, timestamp: 0 };
+        });
+    }
+    detectCorners(trackData, threshold = 30) {
+        let corners = [];
+        for (let i = 1; i < trackData.length - 1; i++) {
+            const prev = trackData[i - 1];
+            const curr = trackData[i];
+            const next = trackData[i + 1];
+            // Get previous and next bearings using geolib
+            const prevBearing = geolib.getGreatCircleBearing(prev, curr);
+            const nextBearing = geolib.getGreatCircleBearing(curr, next);
+            // Calculate the change in bearing
+            const bearingChange = Math.abs(nextBearing - prevBearing);
+            if (bearingChange > threshold) {
+                corners.push({
+                    latitude: curr.latitude,
+                    longitude: curr.longitude,
+                    bearingChange: bearingChange.toFixed(2),
+                    speed: curr.speed,
+                    type: bearingChange > 90 ? 'sharp' : 'gentle' // Classify turn type
+                });
+            }
+        }
+        return corners;
     }
 }
 exports.RaceStatProccessor = RaceStatProccessor;

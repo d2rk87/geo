@@ -13,7 +13,7 @@
     "include": [
         "core/**/*",
         "electron/bin/track-stat-stream-1.js",
-        "electron/bin/track-stat-stream.js"
+        "electron/bin/track-stat-stream-1.js"
     ],
     "exclude": [
         "**/*.spec.ts"

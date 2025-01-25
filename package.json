@@ -6,7 +6,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "electron": "electron ./electron/main.js",
     "build-mac": "electron-builder --mac",
-    "build": "electron-builder"
+    "build": "electron-builder",
+    "build-stat-proc": "tsc ./core/track-stat-stream.ts --target es2020 --module nodenext"
   },
   "author": "",
   "license": "ISC",
@@ -39,11 +40,12 @@
   },
   "build": {
     "appId": "com.mycompany.myapp",
-    "productName": "MyElectronApp",
+    "productName": "Race Pace Dashboard",
     "copyright": "© 2024",
     "files": [
       "./electron/main.js",
       "./electron/index.html",
+      "./electron/index.js",
       "./electron/preload.js",
       "./electron/src/**/*",
       "./electron/bin/**/*",
@@ -51,11 +53,11 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.png"
     },
     "mac": {
       "target": "dmg",
-      "icon": "assets/icon.icns",
+      "icon": "assets/icon.png",
       "identity": "4EC53B84666F26D88F1E1BF14796ACCF72EB2993"
     },
     "linux": {

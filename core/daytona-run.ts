@@ -1,6 +1,6 @@
 import { RaceStatProccessor, LapCoordiantesType, IRaceStatState, IRaceStateCheckPointTimeState } from "./track-stat-stream";
-import * as trackCoordinates from '../races/gopro-18.01.2025/race1-kart11-kostya-daytona.json';
-// import * as trackCoordinates from '../races/gopro-18.01.2025/race1-kart11-mykola-daytona.json';
+// import * as trackCoordinates from '../races/gopro-18.01.2025/race1-kart11-kostya-daytona.json';
+import * as trackCoordinates from '../races/gopro-18.01.2025/race1-kart11-mykola-daytona.json';
 
 
 
@@ -14,7 +14,7 @@ import * as colors from 'nice-color-palettes';
 import { Table } from 'console-table-printer';
 
 // Set a reasonable radius (in meters) for accuracy (e.g., 10 meters)
-const radius = 0.5;
+const radius = 3;
 // Define the finish line as two points
 
 const startLineVector = { start: { longitude: 33.375251, latitude: 35.053356 }, end: { longitude: 33.375167, latitude: 35.053189 } };
@@ -68,7 +68,7 @@ raceStatProccessor.init({
     // checkpoints: null,
     checkpoints,
     checkPointTimeMeasure: 'default',
-    // isDebug: true,
+    isDebug: true,
     speedPaceLosessThreshold: 4
 });
 
@@ -112,6 +112,12 @@ async function main() {
             // // const kml = generateKMLInfoTest(lapsCoords);
 
             // fs.writeFileSync(`./kml/gopro-18.01.2025-daytona-daytona-race1-kart11-mykola.kml`, kml);
+
+            // const lap = raceStatProccessor.convertTupleTypeCoordinatesToObject(raceStatProccessor.lapsCoordinates[5]);
+
+            // const conering = raceStatProccessor.detectCorners(lap, 5);
+
+            // console.log(conering);
             return;
         }
 
@@ -121,7 +127,6 @@ async function main() {
 
         endTimeTimestap = gpsPoint.timestamp;
     }, 0);
-
 }
 
 
