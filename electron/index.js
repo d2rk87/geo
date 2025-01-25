@@ -1,6 +1,6 @@
 // pagination-lap
 let currentPage = 2;
-
+let maxLapCount = 0;
 //p5.chart
 let progress = 0;  // Progress for interpolation (0 to 1)
 let currentIndex = 0;  // Current index in trackData
@@ -232,8 +232,6 @@ async function renderLapTableShort() {
 
 async function renderLapTableWithCheckPoints(page) {
     try {
-        progress = 2;
-
         const tableBody = document.querySelector('#lapStatsTable tbody');
         tableBody.innerHTML = "";
 
@@ -244,6 +242,8 @@ async function renderLapTableWithCheckPoints(page) {
 
         const checkpointTimes = Object.values(checkpointTimesHistory[lapKey]);
         const totalLaps = Object.keys(checkpointTimesHistory).length;
+
+        maxLapCount = totalLaps;
         // Create a document fragment for optimized DOM updates
         const fragment = document.createDocumentFragment();
 
@@ -448,11 +448,6 @@ function setup() {
     });
 
 
-
-    // 
-
-    // background(450);
-    // createCanvas(canvasWidth, canvasHeight);
     // Pause button functionality
     document.getElementById("pauseButton").addEventListener("click", () => {
         isPaused = !isPaused;
@@ -639,13 +634,11 @@ function drawTrackOnOpenMap(coordinates) {
     trackMap.fitBounds(polyline.getBounds());
 }
 
-
 function renderTrackCharts(lapsCoordinates) {
     trackData = convertTupleToObject(lapsCoordinates);
 
     drawTrackOnOpenMap(trackData);
 }
-
 
 function convertTupleToObject(lapsCoordinates) {
     return trackData = lapsCoordinates.map(e => {
@@ -666,4 +659,142 @@ function calculateBearingDifference(point1, point2) {
     const bearing1 = point1.bearing ?? 0;
     const bearing2 = point2.bearing ?? 0;
     return Math.abs(bearing2 - bearing1);
+}
+
+
+async function exportToPDF() {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'mm', 'a4'); // A4 size in mm (210x297 mm)
+
+    // Add title to the first page
+    pdf.setFontSize(22);
+    pdf.text('Lap Report', 10, 20);
+
+    // Select the table element
+    // Capture table as an image with high quality
+    const lapTableElement = document.getElementById('lapStatsTableShort');
+    const lapTableImage = await captureElementToImage(lapTableElement);
+
+
+    // Capture p5.js Canvas
+    const p5Canvas = document.querySelector('canvas');
+    const p5Image = await captureElementToImage(p5Canvas);
+
+    // Capture Leaflet Map
+    const leafletMapElement = document.getElementById('track-map');
+    // const leafletImage = await captureElementToImage(leafletMapElement);
+
+    // const leafletImage = await captureElementToImageWithDelay('track-map', 10000);
+
+    // Get PDF dimensions
+    const pdfWidth = pdf.internal.pageSize.getWidth();  // A4 width (210mm)
+    const pdfHeight = pdf.internal.pageSize.getHeight(); // A4 height (297mm)
+
+    // Get table dimensions
+    const tableWidth = lapTableElement.clientWidth;
+    const tableHeight = lapTableElement.clientHeight;
+
+    // Scale table proportionally to fit within the page
+    let imgWidth = pdfWidth - 20;  // Set margin of 10mm on both sides
+    let imgHeight = (tableHeight * imgWidth) / tableWidth;  // Maintain aspect ratio
+
+    // Ensure the table doesn't exceed PDF height (split to new page if needed)
+    if (imgHeight > pdfHeight - 40) {
+        imgHeight = pdfHeight - 40;  // Max height for current page
+    }
+
+    // Add image to PDF with auto-adjusted width
+    pdf.addImage(lapTableImage, 'PNG', 10, 30, imgWidth, imgHeight);
+
+    for (let page = 1; page <= maxLapCount; page++) {
+        pdf.addPage(); // New page for Checkpoint Table
+
+        changePage(page);
+        await delay(1000);
+
+        // Add Title
+        const margingTop = 30;
+        pdf.setFontSize(18);
+        pdf.text(`Race Report Checkpoints Lap: ${page}`, 10, 20);
+
+        // Capture Checkpoint Table
+        const checkpointTableElement = document.getElementById('lapStatsTable');
+        const checkpointImage = await captureElementToImage(checkpointTableElement);
+
+        // Add Checkpoint Table
+        let checkpointtableWidth = pdfWidth - 20;
+        let checkpointtableHeight = (checkpointTableElement.clientHeight * checkpointtableWidth) / checkpointTableElement.clientWidth;
+
+        // Ensure the table doesn't exceed PDF height (split to new page if needed)
+        if (checkpointtableHeight > pdfHeight - 40) {
+            checkpointtableHeight = pdfHeight - 40;  // Max height for current page
+        }
+
+        pdf.addImage(checkpointImage, 'PNG', 5, margingTop, checkpointtableWidth, checkpointtableHeight);
+
+        // Add p5.js Canvas (Centered)
+        const p5Width = checkpointtableWidth;
+        const p5Height = (p5Canvas.height * p5Width) / p5Canvas.width;  // Maintain aspect ratio
+
+        pdf.addImage(p5Image, 'PNG', 5, checkpointtableHeight + margingTop + 2, p5Width, p5Height);
+    }// 
+
+    // pdf.addPage(); // New page for Checkpoint Table
+
+    // // Add Leaflet Map (Centered)
+    // const mapWidth = pdfWidth - 2 * 1;
+    // const mapHeight = (leafletMapElement.clientHeight * mapWidth) / leafletMapElement.clientWidth;
+
+    // pdf.addImage(leafletImage, 'PNG', 0, 0, mapWidth, mapHeight);
+
+    // Save PDF
+    const driverName = document.getElementById("driverName").value;
+    const raceName = document.getElementById("raceName").value;
+    const trackName = document.getElementById("trackName").value;
+
+    const outputPath = `${raceName}-${driverName}-${trackName}.pdf`;
+
+    pdf.save(outputPath);
+}
+
+// Function to capture Leaflet map as an image
+async function leafletMapToImage(pdf, x, y, width, height) {
+    const leafletMapElement = document.getElementById('map');
+    const leafletCanvas = await html2canvas(leafletMapElement, {
+        useCORS: true,  // Handle CORS issues if tiles are from an external source
+    });
+    const leafletImage = leafletCanvas.toDataURL('image/png');
+    pdf.addImage(leafletImage, 'PNG', x, y, width, height);
+}
+
+// Helper function to capture an element as an image
+async function captureElementToImage(element) {
+    const canvas = await html2canvas(element, {
+        scale: 2,         // Higher scale for better quality
+        useCORS: true,    // Fix cross-origin issues (e.g., external map tiles)
+        backgroundColor: null,  // Capture with transparent background,
+        walkUpBindingElementsAndPatterns: true,
+    });
+    return canvas.toDataURL('image/png');
+}
+
+
+async function delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function captureElementToImageWithDelay(id, deleay) {
+    const element = document.getElementById(id);
+
+
+    await delay(deleay);
+
+    const canvas = await html2canvas(element, {
+        scale: 5,         // Higher scale for better quality
+        useCORS: true,    // Fix cross-origin issues (e.g., external map tiles)
+        backgroundColor: null,  // Capture with transparent background,
+        allowTaint: true
+    });
+
+    return (canvas.toDataURL('image/png'));
 }
