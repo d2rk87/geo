@@ -3,11 +3,11 @@
         {
             "type": "node",
             "request": "launch",
-            "name": "Launch Program",
-            // "outFiles": [
-            //     "${workspaceFolder}/dist/*.js",
-            //     "${workspaceFolder}/dist/*.js.map"
-            // ], // Ensure this points to the right output if applicable
+            "name": "daytona-run-csv",
+            "outFiles": [
+                "${workspaceFolder}/dist/*.js",
+                "${workspaceFolder}/dist/*.js.map"
+            ], // Ensure this points to the right output if applicable
             "sourceMaps": true, // Enable source maps
             "skipFiles": [
                 "<node_internals>/**"
@@ -17,7 +17,7 @@
                 "ts-node/register"
             ],
             "args": [
-                "${workspaceFolder}/core/daytona-run.ts"
+                "${workspaceFolder}/core/daytona-run-csv"
             ]
         }
     ],

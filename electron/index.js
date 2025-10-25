@@ -1,5 +1,5 @@
 // pagination-lap
-let currentPage = 2;
+let currentPage = 1;
 let maxLapCount = 0;
 //p5.chart
 let progress = 0;  // Progress for interpolation (0 to 1)
@@ -22,14 +22,6 @@ let trackMap;
 let polyline
 let mapImg;
 
-const apiKey = "";
-
-let lon = 33.375431;  // Example: New York latitude
-let lat = 35.052778; // Example: New York longitude
-let zoom = 18;  // Zoom level (1 - 20)
-let mapWidth = 800;
-let mapHeight = 800;
-let google = false;
 
 // Bounding box for lat/lon normalization
 let bounds = {
@@ -70,6 +62,33 @@ document.getElementById('openLRVFilesButton').addEventListener('click', async ()
 document.getElementById('openJsonFilesButton').addEventListener('click', async () => {
     try {
         const fileType = '.json';
+        const filePaths = await window.electronAPI.openMultipleFiles(fileType);
+        const tableBody = document.querySelector('#fileTable tbody');
+        tableBody.innerHTML = ''; // Clear previous rows
+
+        if (filePaths.length === 0) {
+            const row = document.createElement('tr');
+            row.innerHTML = '<td colspan="2" class="text-center">No files selected.</td>';
+            tableBody.appendChild(row);
+        } else {
+            filePaths.forEach((filePath, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                        <td>${index + 1}</td>
+                        <td>${filePath}</td>
+                        <td>${fileType}</td>
+                        `;
+                tableBody.appendChild(row);
+            });
+        }
+    } catch (error) {
+        console.error('Error opening files:', error);
+    }
+});
+
+document.getElementById('openCSVFilesButton').addEventListener('click', async () => {
+    try {
+        const fileType = '.csv';
         const filePaths = await window.electronAPI.openMultipleFiles(fileType);
         const tableBody = document.querySelector('#fileTable tbody');
         tableBody.innerHTML = ''; // Clear previous rows
@@ -137,6 +156,7 @@ document.getElementById('saveKmlBtn').addEventListener('click', async () => {
 
     updateStatusBar('finished saving kml');
 });
+
 // Listen for button clicks
 document.getElementById('executeBtn').addEventListener('click', async () => {
     try {
@@ -240,8 +260,10 @@ async function renderLapTableWithCheckPoints(page) {
         const { checkpointTimesHistory, bestLapTimeNumber, lapsCoordinates } = raceState;
         const lapKey = currentPage;
 
-        const checkpointTimes = Object.values(checkpointTimesHistory[lapKey]);
-        const totalLaps = Object.keys(checkpointTimesHistory).length;
+        const checkpointTimes = Object.values(checkpointTimesHistory[lapKey] ?? {});
+        const totalLaps = raceState.lapNumber;
+
+        console.log(raceState);
 
         maxLapCount = totalLaps;
         // Create a document fragment for optimized DOM updates
@@ -294,11 +316,15 @@ async function renderLapTableWithCheckPoints(page) {
         // Append all rows at once to the table body for better performance
         tableBody.appendChild(fragment);
 
+        displayPagination(totalLaps, bestLapTimeNumber);
+
+        console.log(lapsCoordinates);
+
         renderTrackCharts(lapsCoordinates[lapKey]);
 
-        displayPagination(totalLaps, bestLapTimeNumber);
     } catch (error) {
         window.electronAPI.frontDebug(error);
+        console.error(error);
     }
 }
 
@@ -456,14 +482,7 @@ function setup() {
     });
 }
 
-// function preload(lat, lon, mapWidth, mapWidth, mapHeight) {
 function preload() {
-    if (google) {
-        // Construct the Google Maps Static API URL
-        let mapURL = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lon}&zoom=${zoom}&size=${mapWidth}x${mapHeight}&maptype=satellite&key=${apiKey}`;
-
-        mapImg = loadImage(mapURL);  // Load Google Maps image
-    }
 };
 
 function draw() {
@@ -605,7 +624,6 @@ function calculateBounds() {
     bounds.maxLon = max(trackData.map(d => d.longitude));
 }
 
-
 function drawTrackOnOpenMap(coordinates) {
     let mapContainer = document.getElementById('track-map');
     // Initialize map
@@ -628,7 +646,7 @@ function drawTrackOnOpenMap(coordinates) {
     }
 
     // Draw the track on the map
-    polyline = L.polyline(trackCoordinates, { color: 'red', weight: 6, noClip: true }).addTo(trackMap);
+    polyline = L.polyline(trackCoordinates, { color: 'red', weight: 4, noClip: true }).addTo(trackMap);
 
     // Fit map view to track
     trackMap.fitBounds(polyline.getBounds());

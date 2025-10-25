@@ -4,6 +4,7 @@ const goproTelemetry = require(`gopro-telemetry`);
 const palettes = require('nice-color-palettes');
 const path = require('path');
 const fs = require('fs');
+const csv = require('csv-parser');
 
 
 const { RaceStatProccessor } = require(path.join(__dirname, 'bin', 'track-stat-stream'));
@@ -100,6 +101,10 @@ ipcMain.handle('button:execute:clicked', async (event, input) => {
         case '.LRV':
         case '.lrv':
             GloabalTrackCoordinates = await loadLrvFilesToTrackCoordinates(files);
+            break;
+
+        case '.csv':
+            GloabalTrackCoordinates = await loadCsvFilesToTrackCoordinates(files);
             break;
 
         case '.json':
@@ -211,6 +216,7 @@ async function executeRaceStatistics(input) {
         checkPointTimeMeasure: 'default',
         isDebug: false,
         speedPaceLosessThreshold: speedThreshold,
+        correction: isEnabled ? { correctionLon, correctionLat } : undefined,
     });
 
     for (const gpsPoint of trackCoordinates) {
@@ -225,13 +231,13 @@ async function executeRaceStatistics(input) {
             break;
         }
 
-        // console.log(i, gpsPoint.timestamp);
-        if (isEnabled) {
-            const { latitude, longitude } = adjustCoordinates(gpsPoint.latitude, gpsPoint.longitude, correctionLat ?? 0, correctionLon ?? 0);
+        // // console.log(i, gpsPoint.timestamp);
+        // if (isEnabled) {
+        //     const { latitude, longitude } = adjustCoordinates(gpsPoint.latitude, gpsPoint.longitude, correctionLat ?? 0, correctionLon ?? 0);
 
-            gpsPoint.latitude = latitude;
-            gpsPoint.longitude = longitude;
-        }
+        //     gpsPoint.latitude = latitude;
+        //     gpsPoint.longitude = longitude;
+        // }
 
         const lapsDetected = GloabalRaceStatProccessor.processGPSCoordinate(gpsPoint);
 
@@ -259,6 +265,39 @@ async function loadJsonFilesToTrackCoordinates(fileArray) {
     }
 
     return trackCoordinates;
+};
+
+async function loadCsvFilesToTrackCoordinates(fileArray) {
+    let trackCoordinates = [];
+    let fileName = fileArray[0];
+
+    return new Promise((resolve, reject) => {
+        fs.createReadStream(fileName)
+            .pipe(csv())
+            .on('data', (row) => {
+                // if (!row.lat || !row.lon || !row.time) {
+                //     return console.log(row);
+                // }
+
+                if (row['fix'] > 0) {
+                    return trackCoordinates.push({
+                        // ...row,
+                        latitude: Number(row['lat']),
+                        longitude: Number(row['lon']),
+                        timestamp: Number(row['time']),
+                        speed: Number(row['speed']),
+                        // accel_x: Number(row['accel_x']),
+                        // accel_y: Number(row['accel_y']),
+                        // accel_z: Number(row['accel_z']),
+                    })
+                }
+            })
+            .on('end', () => {
+                console.log(`Loaded ${trackCoordinates.length} telemetry packets from CSV`);
+
+                resolve(trackCoordinates);
+            });
+    })
 };
 
 
